@@ -1,7 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   FolderOpen,
   Headphones,
+  Music2,
   Pause,
   Play,
   Repeat,
@@ -10,6 +11,12 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
+import {
+  clearMediaSession,
+  OfflineTanpuraDrone,
+  type TanpuraScale,
+  updateMediaSessionMetadata,
+} from '../utils/tanpuraEngine';
 
 interface SanthyaAudioBarProps {
   contextTitle: string;
@@ -17,10 +24,12 @@ interface SanthyaAudioBarProps {
   activeTukIndex?: number | null;
   onActiveTukChange?: (index: number | null) => void;
   onAutoAdvanceNext?: () => void;
+  onAutoAdvancePrev?: () => void;
   canAutoAdvanceNext?: boolean;
 }
 
 const SPEED_OPTIONS = [0.75, 1, 1.25];
+const TANPURA_SCALES: TanpuraScale[] = ['C', 'C#', 'D', 'D#', 'E', 'F', 'G', 'A'];
 
 export const SanthyaAudioBar: React.FC<SanthyaAudioBarProps> = ({
   contextTitle,
@@ -28,11 +37,13 @@ export const SanthyaAudioBar: React.FC<SanthyaAudioBarProps> = ({
   activeTukIndex = null,
   onActiveTukChange,
   onAutoAdvanceNext,
+  onAutoAdvancePrev,
   canAutoAdvanceNext = false,
 }) => {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const activeTukRef = useRef<number>(activeTukIndex ?? 0);
+  const tanpuraRef = useRef<OfflineTanpuraDrone | null>(null);
 
   const [localObjectUrl, setLocalObjectUrl] = useState<string | null>(null);
   const [localFileName, setLocalFileName] = useState<string>('');
@@ -45,6 +56,10 @@ export const SanthyaAudioBar: React.FC<SanthyaAudioBarProps> = ({
   const [duration, setDuration] = useState(0);
   const [audioError, setAudioError] = useState<string | null>(null);
 
+  // Built-in Offline Synthesized Tanpura Drone state
+  const [tanpuraActive, setTanpuraActive] = useState(false);
+  const [tanpuraScale, setTanpuraScale] = useState<TanpuraScale>('C#');
+
   useEffect(() => {
     activeTukRef.current = activeTukIndex ?? 0;
   }, [activeTukIndex]);
@@ -56,6 +71,55 @@ export const SanthyaAudioBar: React.FC<SanthyaAudioBarProps> = ({
       }
     };
   }, [localObjectUrl]);
+
+  useEffect(() => {
+    return () => {
+      tanpuraRef.current?.dispose();
+      tanpuraRef.current = null;
+      clearMediaSession();
+    };
+  }, []);
+
+  const ensureTanpura = () => {
+    if (!tanpuraRef.current) {
+      tanpuraRef.current = new OfflineTanpuraDrone();
+    }
+    return tanpuraRef.current;
+  };
+
+  const stopTanpura = useCallback(() => {
+    tanpuraRef.current?.stop();
+    setTanpuraActive(false);
+  }, []);
+
+  const startTanpura = useCallback(
+    async (scale: TanpuraScale = tanpuraScale) => {
+      const drone = ensureTanpura();
+      const ok = await drone.start(scale);
+      if (ok) {
+        setTanpuraActive(true);
+      } else {
+        setAudioError('Web Audio API is unavailable in this browser.');
+      }
+    },
+    [tanpuraScale],
+  );
+
+  const toggleTanpura = useCallback(async () => {
+    setAudioError(null);
+    if (tanpuraActive) {
+      stopTanpura();
+    } else {
+      await startTanpura(tanpuraScale);
+    }
+  }, [tanpuraActive, stopTanpura, startTanpura, tanpuraScale]);
+
+  const handleScaleChange = (nextScale: TanpuraScale) => {
+    setTanpuraScale(nextScale);
+    if (tanpuraRef.current) {
+      tanpuraRef.current.setScale(nextScale);
+    }
+  };
 
   const clearLocalTrack = () => {
     if (audioRef.current) {
@@ -92,7 +156,7 @@ export const SanthyaAudioBar: React.FC<SanthyaAudioBarProps> = ({
     onActiveTukChange?.(null);
   };
 
-  const togglePlay = async () => {
+  const togglePlay = useCallback(async () => {
     setAudioError(null);
     const el = audioRef.current;
     if (!localObjectUrl || !el) return;
@@ -114,7 +178,78 @@ export const SanthyaAudioBar: React.FC<SanthyaAudioBarProps> = ({
         setIsPlaying(false);
       }
     }
-  };
+  }, [
+    localObjectUrl,
+    isPlaying,
+    playbackRate,
+    isLooping,
+    isMuted,
+    tukCount,
+    activeTukIndex,
+    onActiveTukChange,
+  ]);
+
+  // Wire Media Session API for Lock Screen & Hardware Media Controls
+  useEffect(() => {
+    if (isPlaying && localObjectUrl) {
+      updateMediaSessionMetadata(
+        {
+          title: localFileName || contextTitle,
+          artist: 'Tatkhalsa Pothi Sahib · Local Santhya',
+          album: contextTitle,
+          onPlay: () => {
+            void togglePlay();
+          },
+          onPause: () => {
+            audioRef.current?.pause();
+            setIsPlaying(false);
+          },
+          onStop: () => {
+            audioRef.current?.pause();
+            setIsPlaying(false);
+          },
+          onNextTrack: canAutoAdvanceNext ? onAutoAdvanceNext : undefined,
+          onPreviousTrack: onAutoAdvancePrev,
+        },
+        'playing',
+      );
+      return;
+    }
+
+    if (tanpuraActive) {
+      updateMediaSessionMetadata(
+        {
+          title: `Offline Tanpura (${tanpuraScale}) · ${contextTitle}`,
+          artist: 'Tatkhalsa Pothi Sahib',
+          album: 'Sehaj Paath & Simran Accompaniment',
+          onPlay: () => {
+            void startTanpura(tanpuraScale);
+          },
+          onPause: stopTanpura,
+          onStop: stopTanpura,
+          onNextTrack: canAutoAdvanceNext ? onAutoAdvanceNext : undefined,
+          onPreviousTrack: onAutoAdvancePrev,
+        },
+        'playing',
+      );
+      return;
+    }
+
+    clearMediaSession();
+  }, [
+    isPlaying,
+    localObjectUrl,
+    localFileName,
+    tanpuraActive,
+    tanpuraScale,
+    contextTitle,
+    canAutoAdvanceNext,
+    onAutoAdvanceNext,
+    onAutoAdvancePrev,
+    togglePlay,
+    startTanpura,
+    stopTanpura,
+  ]);
 
   const handleRateChange = (rate: number) => {
     setPlaybackRate(rate);
@@ -140,7 +275,7 @@ export const SanthyaAudioBar: React.FC<SanthyaAudioBarProps> = ({
 
   return (
     <section
-      aria-label="Tatkhalsa Santhya Audio Player"
+      aria-label="Tatkhalsa Tanpura and Santhya Audio Bar"
       className="rounded-xl border pothi-divider pothi-surface p-3.5 sm:px-5"
     >
       <input
@@ -213,17 +348,55 @@ export const SanthyaAudioBar: React.FC<SanthyaAudioBarProps> = ({
             <p className="text-sm font-medium text-[var(--ink-primary)] truncate">
               {localObjectUrl
                 ? localFileName
-                : 'In-house Santhya recordings coming soon'}
+                : tanpuraActive
+                  ? `Offline Tanpura Drone (${tanpuraScale}) Active`
+                  : 'Offline Tanpura & Local Santhya Audio'}
             </p>
             <p className="text-xs text-[var(--ink-muted)] truncate">
               {localObjectUrl
                 ? `Local Audio · ${formatTime(currentTime)} / ${formatTime(duration)}${activeTukIndex !== null && tukCount > 0 ? ` · Tuk ${activeTukIndex + 1} of ${tukCount}` : ''}`
-                : `Reserved for original Tatkhalsa Foundation audio (${contextTitle}). Load a local file to practice.`}
+                : tanpuraActive
+                  ? 'Synthesized Sa–Pa–Sa accompaniment · Lock Screen controls active'
+                  : `Play offline Tanpura accompaniment or load local audio for ${contextTitle}.`}
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {/* Built-in Offline Tanpura Controls */}
+          <div className="inline-flex items-center gap-1.5">
+            <button
+              type="button"
+              data-testid="reader-tanpura-toggle"
+              aria-pressed={tanpuraActive}
+              onClick={() => void toggleTanpura()}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium cursor-pointer min-h-[36px] whitespace-nowrap ${
+                tanpuraActive
+                  ? 'border-[var(--accent-gold)] bg-[var(--accent-gold-soft)] text-[var(--ink-primary)]'
+                  : 'pothi-divider text-[var(--ink-secondary)] hover:border-[var(--accent-gold)] hover:text-[var(--ink-primary)]'
+              }`}
+            >
+              <Music2 className="h-3.5 w-3.5 text-[var(--accent-gold)]" aria-hidden="true" />
+              {tanpuraActive ? 'Stop Tanpura' : 'Tanpura'}
+            </button>
+            <label htmlFor="reader-tanpura-scale" className="sr-only">
+              Tanpura scale
+            </label>
+            <select
+              id="reader-tanpura-scale"
+              value={tanpuraScale}
+              onChange={(e) => handleScaleChange(e.target.value as TanpuraScale)}
+              aria-label="Tanpura scale"
+              className="rounded-lg border pothi-divider bg-[var(--surface-canvas)] px-2 py-1.5 text-xs font-mono-nums text-[var(--ink-primary)] min-h-[36px] cursor-pointer"
+            >
+              {TANPURA_SCALES.map((s) => (
+                <option key={s} value={s}>
+                  Sa {s}
+                </option>
+              ))}
+            </select>
+          </div>
+
           {localObjectUrl && (
             <>
               <div

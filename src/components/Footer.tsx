@@ -52,6 +52,13 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
           </button>
           <button
             type="button"
+            onClick={() => onNavigate('/simran')}
+            className="hover:text-[var(--accent-gold)] cursor-pointer"
+          >
+            Simran Counter
+          </button>
+          <button
+            type="button"
             onClick={() => onNavigate('/pothi-present')}
             className="hover:text-[var(--accent-gold)] cursor-pointer"
           >

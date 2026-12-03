@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Archive,
   ArrowRight,
@@ -6,10 +6,13 @@ import {
   BookMarked,
   BookOpen,
   Check,
+  CircleDot,
   Clock,
+  ExternalLink,
   Layers,
   MonitorPlay,
   Moon,
+  RefreshCw,
   ScrollText,
   Search,
   Sun,
@@ -20,7 +23,6 @@ import darbarFiligreeImg from '../assets/images/darbar_marble_filigree.webp';
 import {
   GRANTH_CATALOG,
   GURBANI_CORPUS,
-  TODAYS_HUKAMNAMA_ID,
 } from '../data/gurbaniCorpus';
 import { SAMPARDAI_POTHIS } from '../data/sampardaiPothis';
 import type {
@@ -28,12 +30,23 @@ import type {
   BookmarkItem,
   GranthId,
   HistoryEntry,
+  MukhvaakGranthTab,
+  MukhvaakSession,
   QueueItem,
   ReaderSettings,
   SehajPaathProgress,
   Shabad,
   ThemeMode,
 } from '../types/pothi';
+import {
+  getDefaultMukhvaakSession,
+  getLocalDateKey,
+  getTimeOfDayNitnem,
+  HAZUR_SAHIB_MUKHVAAK_URL,
+  HAZUR_SAHIB_YOUTUBE_HANDLE,
+  HAZUR_SAHIB_YOUTUBE_URL,
+  resolveDailyMukhvaak,
+} from '../utils/dailyMukhvaak';
 import { transliterateGurmukhi } from '../utils/gurbaniSearch';
 import { getOrderedNitnemForPothi, getPothiById } from '../utils/pothiState';
 
@@ -59,6 +72,11 @@ interface HomeVaultProps {
 
 const SEHAJ_GRANTHIS: GranthId[] = ['sggs', 'dasam', 'sarbloh'];
 const SECONDARY_GRANTHIS: GranthId[] = ['bgv', 'bnl'];
+const MUKHVAAK_TABS: Array<{ id: MukhvaakGranthTab; abbr: string; fullName: string }> = [
+  { id: 'sggs', abbr: 'SGGSJ', fullName: 'Sri Guru Granth Sahib Ji' },
+  { id: 'dasam', abbr: 'SGDGSJ', fullName: 'Sri Guru Dasam Granth Sahib Ji' },
+  { id: 'sarbloh', abbr: 'SGSGSJ', fullName: 'Sri Guru Sarabloh Granth Sahib Ji' },
+];
 
 export const HomeVault: React.FC<HomeVaultProps> = ({
   activePothiId,
@@ -82,17 +100,54 @@ export const HomeVault: React.FC<HomeVaultProps> = ({
   const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [vaultImgFailed, setVaultImgFailed] = useState(false);
   const [savedTab, setSavedTab] = useState<'bookmarks' | 'history'>('bookmarks');
+  const [mukhvaakGranth, setMukhvaakGranth] = useState<MukhvaakGranthTab>('sggs');
+  const [mukhvaakSession, setMukhvaakSession] = useState<MukhvaakSession>(() =>
+    getDefaultMukhvaakSession(),
+  );
+  const [sarblohDrawOffset, setSarblohDrawOffset] = useState(0);
 
   const activePothi = getPothiById(activePothiId);
   const nitnemList = getOrderedNitnemForPothi(activePothiId);
-  const hukamnama =
-    GURBANI_CORPUS.find((s) => s.id === TODAYS_HUKAMNAMA_ID) ?? GURBANI_CORPUS[0];
-  const isHukamQueued = queue.some((q) => q.sourceId === hukamnama.id);
+  const todayDateKey = useMemo(() => getLocalDateKey(), []);
+  const timeOfDayNitnem = useMemo(() => getTimeOfDayNitnem(), []);
+
+  const resolvedMukhvaak = useMemo(
+    () =>
+      resolveDailyMukhvaak(
+        mukhvaakGranth,
+        mukhvaakSession,
+        todayDateKey,
+        GURBANI_CORPUS,
+        mukhvaakGranth === 'sarbloh' ? sarblohDrawOffset : 0,
+      ),
+    [mukhvaakGranth, mukhvaakSession, todayDateKey, sarblohDrawOffset],
+  );
+
+  const mukhvaak = resolvedMukhvaak.shabad;
+  const mukhvaakGranthMeta = GRANTH_CATALOG[mukhvaak.granth];
+  const isMukhvaakQueued = queue.some((q) => q.sourceId === mukhvaak.id);
+
+  const latestBaaniHistory = history.find((h) => h.kind === 'baani') ?? null;
   const latestHistory = history[0] ?? null;
+  const resumeEntry = latestBaaniHistory ?? latestHistory;
+
+  const gurmukhiFontClass =
+    settings.fontFamily === 'Noto Serif Gurmukhi'
+      ? 'font-gurmukhi-serif'
+      : 'font-gurmukhi-noto';
+
+  // Choose two non-title Tuks for the compact Daily Mukhvaak preview
+  const previewTuks = useMemo(() => {
+    const contentTuks = mukhvaak.tuks.filter(
+      (t) => t.gurmukhi && !t.gurmukhi.trim().startsWith('ੴ'),
+    );
+    const source = contentTuks.length >= 2 ? contentTuks : mukhvaak.tuks;
+    return [source[0], source[Math.min(2, source.length - 1)] ?? source[1]].filter(Boolean);
+  }, [mukhvaak]);
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 md:py-12 space-y-14">
-      {/* Editorial Hero Split — Focal Anchor + Today's Hukamnama */}
+      {/* Editorial Hero Split — Focal Anchor + Daily Mukhvaak */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
         <div className="lg:col-span-7 relative overflow-hidden rounded-2xl border pothi-divider pothi-surface flex flex-col justify-between p-6 sm:p-10">
           {!heroImgFailed && (
@@ -122,40 +177,70 @@ export const HomeVault: React.FC<HomeVaultProps> = ({
               Tatkhalsa Pothi Sahib &amp; Sampardai Vault
             </h1>
             <p className="text-sm sm:text-base leading-relaxed text-[var(--ink-secondary)] max-w-xl">
-              Read Sundar Gutka across 15 strictly isolated Sampardai traditions, continue independent Sehaj Paath across all 5 Granths, search public-domain Unicode Gurmukhi instantly, or project Gurbani in Presenter Mode.
+              Read 29 Banis across 15 strictly isolated Sampardai traditions, continue infinite-scroll Sehaj Paath across all 5 Granths, practice offline Simran with Tanpura, or search public-domain Unicode Gurmukhi instantly.
             </p>
 
-            <div className="pt-2 flex flex-wrap items-center gap-3">
+            {/* Subhah-Style 1-Tap Time-of-Day Nitnem & Resume Last Bani */}
+            <div className="pt-1 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                data-testid="tod-nitnem-btn"
+                onClick={() => onOpenBaani(timeOfDayNitnem.baaniId, activePothiId)}
+                className="inline-flex items-center gap-2.5 rounded-lg bg-[var(--accent-navy)] px-5 py-2.5 text-sm font-medium text-white dark:text-[#0B1220] hover:bg-[var(--accent-navy-hover)] cursor-pointer min-h-[44px]"
+              >
+                <ScrollText className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>
+                  {timeOfDayNitnem.nameEnglish}{' '}
+                  <span className="opacity-85 text-xs font-normal">
+                    · {timeOfDayNitnem.periodLabel}
+                  </span>
+                </span>
+              </button>
+
+              {resumeEntry && (
+                <button
+                  type="button"
+                  data-testid="resume-last-bani-chip"
+                  onClick={() => onOpenHistory(resumeEntry)}
+                  className="inline-flex items-center gap-2 rounded-lg border border-[var(--accent-gold)] bg-[var(--accent-gold-soft)]/70 px-4 py-2.5 text-sm font-medium text-[var(--ink-primary)] hover:bg-[var(--accent-gold-soft)] cursor-pointer min-h-[44px]"
+                >
+                  <Clock className="h-4 w-4 text-[var(--accent-gold)] shrink-0" aria-hidden="true" />
+                  <span className="truncate max-w-[230px]">
+                    Resume: {resumeEntry.titleEnglish}
+                  </span>
+                </button>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 onClick={() => onNavigate('/searcher')}
-                className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent-navy)] px-5 py-2.5 text-sm font-medium text-white dark:text-[#0B1220] hover:bg-[var(--accent-navy-hover)] cursor-pointer min-h-[44px]"
+                className="inline-flex items-center gap-2 rounded-lg border pothi-divider bg-[var(--surface-card)] px-4 py-2 text-xs sm:text-sm font-medium text-[var(--ink-primary)] hover:border-[var(--accent-gold)] hover:bg-[var(--surface-subtle)] cursor-pointer min-h-[42px]"
               >
-                <Search className="h-4 w-4" aria-hidden="true" />
+                <Search className="h-4 w-4 text-[var(--accent-gold)]" aria-hidden="true" />
                 Gurbani Searcher
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('/gutka')}
-                className="inline-flex items-center gap-2 rounded-lg border pothi-divider bg-[var(--surface-card)] px-5 py-2.5 text-sm font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer min-h-[44px]"
+                className="inline-flex items-center gap-2 rounded-lg border pothi-divider bg-[var(--surface-card)] px-4 py-2 text-xs sm:text-sm font-medium text-[var(--ink-primary)] hover:border-[var(--accent-gold)] hover:bg-[var(--surface-subtle)] cursor-pointer min-h-[42px]"
               >
-                <ScrollText className="h-4 w-4 text-[var(--accent-gold)]" aria-hidden="true" />
-                Sundar Gutka
+                <BookOpen className="h-4 w-4 text-[var(--accent-gold)]" aria-hidden="true" />
+                Sundar Gutka (29 Banis)
               </button>
               <button
                 type="button"
-                onClick={() =>
-                  latestHistory ? onOpenHistory(latestHistory) : onNavigate('/reader')
-                }
-                className="inline-flex items-center gap-2 rounded-lg border pothi-divider bg-[var(--surface-card)] px-4 py-2.5 text-sm font-medium text-[var(--ink-primary)] hover:border-[var(--accent-gold)] hover:bg-[var(--surface-subtle)] cursor-pointer min-h-[44px]"
+                onClick={() => onNavigate('/simran')}
+                className="inline-flex items-center gap-2 rounded-lg border pothi-divider bg-[var(--surface-card)] px-4 py-2 text-xs sm:text-sm font-medium text-[var(--ink-primary)] hover:border-[var(--accent-gold)] hover:bg-[var(--surface-subtle)] cursor-pointer min-h-[42px]"
               >
-                <BookOpen className="h-4 w-4 text-[var(--accent-gold)]" aria-hidden="true" />
-                {latestHistory ? 'Continue Where You Left Off' : 'Sehaj Paath Reader'}
+                <CircleDot className="h-4 w-4 text-[var(--accent-gold)]" aria-hidden="true" />
+                Simran Counter
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('/pothi-present')}
-                className="inline-flex items-center gap-2 rounded-lg border pothi-divider bg-[var(--surface-card)] px-4 py-2.5 text-sm font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer min-h-[44px]"
+                className="inline-flex items-center gap-2 rounded-lg border pothi-divider bg-[var(--surface-card)] px-4 py-2 text-xs sm:text-sm font-medium text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer min-h-[42px]"
               >
                 <MonitorPlay className="h-4 w-4" aria-hidden="true" />
                 Presenter Mode
@@ -206,55 +291,172 @@ export const HomeVault: React.FC<HomeVaultProps> = ({
           </div>
         </div>
 
-        {/* Today's Hukamnama Card (Pure Public-Domain Unicode Gurmukhi + Algorithmic Phonetic) */}
-        <article className="lg:col-span-5 rounded-2xl border pothi-divider pothi-surface p-6 sm:p-8 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
-              <span className="font-semibold uppercase tracking-wider text-[var(--accent-gold)]">
-                Today’s Hukamnama
-              </span>
-              <span className="font-mono-nums">
-                Ang {hukamnama.ang} · {hukamnama.raag}
-              </span>
+        {/* Daily Mukhvaak Card — Morning / Evening Toggle + 3 Granth Tabs */}
+        <article
+          aria-labelledby="daily-mukhvaak-heading"
+          className="lg:col-span-5 rounded-2xl border pothi-divider pothi-surface p-6 sm:p-7 flex flex-col justify-between gap-5"
+        >
+          <div className="space-y-4">
+            {/* Header Row + Morning / Evening Toggle */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2
+                  id="daily-mukhvaak-heading"
+                  className="text-xs font-semibold uppercase tracking-wider text-[var(--accent-gold)]"
+                >
+                  Daily Mukhvaak · <span lang="pa" className="font-gurmukhi-noto normal-case">ਮੁੱਖਵਾਕ</span>
+                </h2>
+                <p className="text-[11px] text-[var(--ink-muted)] mt-0.5">
+                  {resolvedMukhvaak.sourceLabel}
+                </p>
+              </div>
+
+              <div
+                className="inline-flex items-center rounded-lg border pothi-divider bg-[var(--surface-subtle)] p-0.5"
+                role="group"
+                aria-label="Mukhvaak time of day"
+              >
+                {(
+                  [
+                    { id: 'morning', label: 'Morning' },
+                    { id: 'evening', label: 'Evening' },
+                  ] as const
+                ).map((sess) => {
+                  const active = mukhvaakSession === sess.id;
+                  return (
+                    <button
+                      key={sess.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setMukhvaakSession(sess.id)}
+                      className={`rounded-md px-2.5 py-1 text-xs font-medium cursor-pointer min-h-[30px] ${
+                        active
+                          ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] shadow-xs'
+                          : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                      }`}
+                    >
+                      {sess.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            <div className="mt-5 space-y-3.5">
-              <p
-                lang="pa"
-                className="font-gurmukhi-noto text-2xl sm:text-[1.65rem] leading-[1.7] font-medium text-[var(--ink-primary)]"
-              >
-                {hukamnama.tuks[1]?.gurmukhi}
-              </p>
-              <p
-                lang="pa"
-                className="font-gurmukhi-noto text-xl leading-[1.7] text-[var(--ink-primary)]"
-              >
-                {hukamnama.tuks[4]?.gurmukhi}
-              </p>
-              {hukamnama.tuks[1]?.gurmukhi && (
-                <p className="text-sm leading-relaxed text-[var(--accent-gold)]">
-                  {transliterateGurmukhi(hukamnama.tuks[1].gurmukhi)}
-                </p>
-              )}
-              {hukamnama.tuks[4]?.gurmukhi && (
-                <p className="text-sm leading-relaxed text-[var(--ink-secondary)]">
-                  {transliterateGurmukhi(hukamnama.tuks[4].gurmukhi)}
-                </p>
+            {/* 3 Granth Tabs (SGGSJ / SGDGSJ / SGSGSJ) */}
+            <div
+              role="tablist"
+              aria-label="Daily Mukhvaak Granth"
+              className="grid grid-cols-3 gap-1 rounded-lg border pothi-divider bg-[var(--surface-subtle)] p-1"
+            >
+              {MUKHVAAK_TABS.map((tab) => {
+                const active = mukhvaakGranth === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    id={`mukhvaak-tab-${tab.id}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    aria-controls="daily-mukhvaak-panel"
+                    aria-label={tab.fullName}
+                    title={tab.fullName}
+                    onClick={() => setMukhvaakGranth(tab.id)}
+                    className={`rounded-md px-2 py-1.5 text-xs font-semibold cursor-pointer min-h-[34px] ${
+                      active
+                        ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] shadow-xs'
+                        : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    {tab.abbr}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Tab Panel Content */}
+            <div
+              id="daily-mukhvaak-panel"
+              role="tabpanel"
+              aria-labelledby={`mukhvaak-tab-${mukhvaakGranth}`}
+              className="space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
+                <span className="font-medium text-[var(--ink-secondary)]">
+                  {mukhvaakGranthMeta.fullName}
+                </span>
+                <span className="font-mono-nums">
+                  {mukhvaakGranthMeta.unitLabel} {mukhvaak.ang} · {mukhvaak.raag}
+                </span>
+              </div>
+
+              <div className="space-y-3 pt-1">
+                {previewTuks.map((tuk) => (
+                  <div key={tuk.id} className="space-y-1">
+                    <p
+                      lang="pa"
+                      className={`${gurmukhiFontClass} text-xl sm:text-[1.4rem] leading-[1.7] font-medium text-[var(--ink-primary)]`}
+                    >
+                      {tuk.gurmukhi}
+                    </p>
+                    <p className="text-xs sm:text-sm leading-relaxed text-[var(--ink-secondary)]">
+                      {transliterateGurmukhi(tuk.gurmukhi)}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Takhat Sachkhand Sri Hazur Sahib Outbound Links OR Sarabloh Draw Mukhvaak */}
+              {resolvedMukhvaak.isHazurSahibReference ? (
+                <div className="pt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
+                  <a
+                    href={HAZUR_SAHIB_MUKHVAAK_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-medium text-[var(--accent-gold)] hover:underline"
+                  >
+                    Hazur Sahib Mukhvaak
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  </a>
+                  <a
+                    href={HAZUR_SAHIB_YOUTUBE_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-medium text-[var(--ink-secondary)] hover:text-[var(--accent-gold)] hover:underline"
+                  >
+                    Live {HAZUR_SAHIB_YOUTUBE_HANDLE}
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  </a>
+                </div>
+              ) : (
+                <div className="pt-2 flex items-center justify-between gap-2">
+                  <span className="text-[11px] text-[var(--ink-muted)]">
+                    Date-seeded offline draw · {todayDateKey}
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="draw-sarbloh-mukhvaak"
+                    onClick={() => setSarblohDrawOffset((n) => n + 1)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--accent-gold)] bg-[var(--accent-gold-soft)]/70 px-3 py-1.5 text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--accent-gold-soft)] cursor-pointer min-h-[34px]"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5 text-[var(--accent-gold)]" aria-hidden="true" />
+                    Draw Mukhvaak
+                  </button>
+                </div>
               )}
             </div>
           </div>
 
-          <div className="mt-6 pt-4 border-t pothi-divider flex flex-wrap items-center justify-between gap-3">
+          <div className="pt-4 border-t pothi-divider flex flex-wrap items-center justify-between gap-3">
             <span className="text-xs text-[var(--ink-muted)]">
-              {hukamnama.author} · Sri Guru Granth Sahib Ji
+              {mukhvaak.author}
             </span>
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => onEnqueueShabad(hukamnama)}
+                onClick={() => onEnqueueShabad(mukhvaak)}
                 className="inline-flex items-center gap-1.5 rounded-lg border pothi-divider px-3 py-2 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] cursor-pointer min-h-[38px]"
               >
-                {isHukamQueued ? (
+                {isMukhvaakQueued ? (
                   <>
                     <Check className="h-3.5 w-3.5 text-[var(--accent-gold)]" aria-hidden="true" />
                     Queued
@@ -268,7 +470,7 @@ export const HomeVault: React.FC<HomeVaultProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => onOpenShabad(hukamnama.id)}
+                onClick={() => onOpenShabad(mukhvaak.id)}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-navy)] px-3.5 py-2 text-xs font-medium text-white dark:text-[#0B1220] hover:bg-[var(--accent-navy-hover)] cursor-pointer min-h-[38px]"
               >
                 Read Full Shabad

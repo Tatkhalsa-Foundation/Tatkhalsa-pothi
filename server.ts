@@ -56,12 +56,17 @@ async function startServer(): Promise<void> {
         next();
         return;
       }
+      if (req.path.startsWith('/data/')) {
+        res.status(404).end();
+        return;
+      }
       const cleanSeg = req.path.replace(/^\/+|\/+$/g, '');
       const allowedPrerenderRoutes = new Set([
         'searcher',
         'gurbani',
         'gutka',
         'reader',
+        'simran',
         'pothi-present',
       ]);
       const candidateHtml = allowedPrerenderRoutes.has(cleanSeg)

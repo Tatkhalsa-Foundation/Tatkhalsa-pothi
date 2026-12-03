@@ -381,7 +381,7 @@ const POTHI_SEEDS: PothiSeed[] = [
     gurmukhiName: 'ਪੁਰਾਤਨ ਦਰਬਾਰ ਸਾਹਿਬ ਹਜ਼ੂਰੀ ਗੁਟਕਾ',
     lineage: '19th-Century Amritsar Puratan Sundar Gutka Kram',
     region: 'Sri Amritsar Sahib',
-    maryadaSummary: 'Archival Puratan Sundar Gutka sequence preserving classical Darbar Sahib Kram (Japji, Shabad Hazare, Jaap, Savaiye, Chaupai, Anand, Rehras, Sohila).',
+    maryadaSummary: 'Archival Puratan Sundar Gutka sequence preserving classical Darbar Sahib Kram (Japneesan, Shabad Hazare, Jaap, Savaiye, Chaupai, Anand, Rehras, Sohila).',
     manglacharanGurmukhi: 'ੴ ਸਤਿ ਨਾਮੁ ਕਰਤਾ ਪੁਰਖੁ ਗੁਰ ਪ੍ਰਸਾਦਿ ॥',
     nitnemOrder: [
       'japji-sahib',

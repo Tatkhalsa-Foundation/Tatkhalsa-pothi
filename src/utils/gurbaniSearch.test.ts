@@ -81,7 +81,7 @@ test('searchCorpus matches Gurmukhi first-letter, Roman first-letter, exact Gurm
   // First-letter Gurmukhi
   const flResults = searchCorpus('ਗਪਭਵ', 'all', GURBANI_CORPUS);
   assert.ok(flResults.length > 0);
-  assert.equal(flResults[0].shabadId, 'sggs-611-hukamnama');
+  assert.equal(flResults[0].shabadId, 'sggs-611-mukhvaak');
   assert.equal(flResults[0].matchType, 'first-letter-gurmukhi');
 
   // First-letter Roman (computed purely algorithmically from Unicode Gurmukhi)

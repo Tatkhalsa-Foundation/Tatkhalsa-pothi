@@ -81,13 +81,22 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "revision": "3ca0b8505b4bec776b69afdba2768812"
   }, {
     "url": "/index.html",
-    "revision": "0.m8gfkd5p23g"
+    "revision": "0.c0vrrc4e148"
   }], {});
   workbox.cleanupOutdatedCaches();
   workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("/index.html"), {
     allowlist: [/^\/$/],
-    denylist: [/^\/api\//, /^\/assets\//]
+    denylist: [/^\/api\//, /^\/assets\//, /^\/data\//]
   }));
+  workbox.registerRoute(/\/data\/.*\.(sqlite|wasm)$/i, new workbox.CacheFirst({
+    "cacheName": "tatkhalsa-pothi-sqlite-cache",
+    plugins: [new workbox.ExpirationPlugin({
+      maxEntries: 6,
+      maxAgeSeconds: 7776000
+    }), new workbox.CacheableResponsePlugin({
+      statuses: [200]
+    })]
+  }), 'GET');
   workbox.registerRoute(/^https:\/\/fonts\.googleapis\.com\/.*/i, new workbox.CacheFirst({
     "cacheName": "google-fonts-cache",
     plugins: [new workbox.ExpirationPlugin({

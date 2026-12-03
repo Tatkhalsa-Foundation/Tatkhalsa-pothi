@@ -42,15 +42,60 @@ export default defineConfig({
             purpose: 'maskable',
           },
         ],
+        shortcuts: [
+          {
+            name: 'Simran Counter',
+            short_name: 'Simran',
+            description: 'Offline Gurmantar & Mool Mantar Mala Counter with Tanpura',
+            url: '/simran',
+            icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+          },
+          {
+            name: 'Japneesan',
+            short_name: 'Japneesan',
+            description: 'Open Amrit Vela Japneesan (ਜਪੁਨੀਸਾਣੁ) directly in Reader',
+            url: '/reader?baani=japji-sahib',
+            icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+          },
+          {
+            name: 'Rehras Sahib',
+            short_name: 'Rehras',
+            description: 'Open Evening Rehras Sahib directly in Reader',
+            url: '/reader?baani=rehras-sahib',
+            icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+          },
+          {
+            name: 'Gurbani Searcher',
+            short_name: 'Searcher',
+            description: 'Instant first-letter Gurmukhi & Five Granths search',
+            url: '/searcher',
+            icons: [{ src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png' }],
+          },
+        ],
       },
       workbox: {
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,webp,woff,woff2,json}'],
+        globIgnores: ['**/data/**'],
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/assets\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/assets\//, /^\/data\//],
         runtimeCaching: [
+          {
+            urlPattern: /\/data\/.*\.(sqlite|wasm)$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'tatkhalsa-pothi-sqlite-cache',
+              expiration: {
+                maxEntries: 6,
+                maxAgeSeconds: 60 * 60 * 24 * 90,
+              },
+              cacheableResponse: {
+                statuses: [200],
+              },
+            },
+          },
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
             handler: 'CacheFirst',

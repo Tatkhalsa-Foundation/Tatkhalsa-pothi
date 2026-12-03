@@ -24,6 +24,8 @@ export const DEFAULT_SEHAJ_PROGRESS: SehajPaathProgress = {
 export const DEFAULT_READER_SETTINGS: ReaderSettings = {
   larivaar: false,
   showTransliteration: true,
+  showTeeka: false,
+  fontFamily: 'Noto Sans Gurmukhi',
   fontSize: 28,
   theme: 'parchment',
   paathExitGuard: true,

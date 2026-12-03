@@ -285,18 +285,23 @@ export const SundarGutka: React.FC<SundarGutkaProps> = ({
         </div>
       </section>
 
-      {/* Additional Collections */}
+      {/* Additional 20 Pothi Banis (29 Banis Total) */}
       <section aria-labelledby="additional-collections-heading" className="space-y-4">
-        <div>
-          <h2
-            id="additional-collections-heading"
-            className="font-display text-2xl font-semibold text-[var(--ink-primary)]"
-          >
-            Additional Pothi Collections
-          </h2>
-          <p className="mt-1 text-sm text-[var(--ink-muted)]">
-            Sukhmani Sahib, Asa Di Var, Aarti Sahib, and Barah Maha Maajh with isolated {activePothi.name} Manglacharan.
-          </p>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h2
+              id="additional-collections-heading"
+              className="font-display text-2xl font-semibold text-[var(--ink-primary)]"
+            >
+              Additional Pothi Banis ({additionalCollections.length})
+            </h2>
+            <p className="mt-1 text-sm text-[var(--ink-muted)]">
+              29 total Banis including Sukhmani Sahib, Asa Di Var, Shabad Hazare, Aarti Sahib, Salok Mahalla 9, Raag Mala, and Dasam Banis with isolated {activePothi.name} Manglacharan.
+            </p>
+          </div>
+          <span className="text-xs font-mono-nums text-[var(--ink-muted)]">
+            {orderedNitnem.length + additionalCollections.length} Banis Total
+          </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

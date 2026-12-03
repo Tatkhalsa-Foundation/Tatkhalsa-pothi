@@ -56,6 +56,16 @@ const ROUTES = [
       'Continue Sehaj Paath independently across Sri Guru Granth Sahib Ji (Ang 1–1430), Sri Guru Dasam Granth Sahib Ji (Ang 1–1428), Sri Guru Sarabloh Granth Sahib Ji (Ang 1–1040), Bhai Gurdas Ji Vaaran, and Bhai Nand Lal Ji in clean Noto Sans Gurmukhi.',
   },
   {
+    path: '/simran',
+    title: 'Simran & Mala Counter – Gurmantar & Mool Mantar | Tatkhalsa Pothi Sahib',
+    description:
+      '100% offline Simran and Mala counter with Gurmantar and Mool Mantar modes, 27/54/108 bead presets, haptic feedback, and built-in Tanpura drone with Lock Screen controls.',
+    canonical: 'https://pothi.tatkhalsa.in/simran',
+    heading: 'Offline Simran & Mala Counter — Gurmantar & Mool Mantar',
+    summary:
+      'Count Simran locally on your device with 27, 54, or 108 Mala presets, optional vibration haptics, and a built-in offline Tanpura drone with zero tracking.',
+  },
+  {
     path: '/pothi-present',
     title: 'Gurbani Presenter Mode – Full-Screen Gurdwara Projection | Tatkhalsa Pothi Sahib',
     description:
@@ -141,6 +151,7 @@ function injectRouteMetadata(html, route) {
           <a href="/searcher">Gurbani Searcher</a> ·
           <a href="/gutka">Sundar Gutka</a> ·
           <a href="/reader">Sehaj Paath Reader</a> ·
+          <a href="/simran">Simran Counter</a> ·
           <a href="/pothi-present">Presenter Mode</a>
         </nav>
       </main>

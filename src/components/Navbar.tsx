@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   BookOpen,
+  CircleDot,
   Home,
   Layers,
   MonitorPlay,
@@ -27,6 +28,7 @@ const NAV_ITEMS: Array<{
   { route: '/searcher', label: 'Searcher', mobileLabel: 'Search', icon: Search },
   { route: '/gutka', label: 'Sundar Gutka', mobileLabel: 'Gutka', icon: ScrollText },
   { route: '/reader', label: 'Sehaj Paath', mobileLabel: 'Reader', icon: BookOpen },
+  { route: '/simran', label: 'Simran', mobileLabel: 'Simran', icon: CircleDot },
   { route: '/pothi-present', label: 'Presenter', mobileLabel: 'Present', icon: MonitorPlay },
 ];
 
@@ -115,7 +117,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         aria-label="Mobile navigation"
         className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t pothi-divider bg-[var(--surface-card)]/95 backdrop-blur-md"
       >
-        <div className="grid grid-cols-5 h-14 items-center px-1">
+        <div className="grid grid-cols-6 h-14 items-center px-1">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = isRouteActive(item.route);

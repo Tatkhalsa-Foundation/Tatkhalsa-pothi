@@ -30,12 +30,12 @@ export const GRANTH_CATALOG: Record<GranthId, GranthMeta> = {
   },
   bgv: {
     id: 'bgv',
-    shortName: 'Bhai Gurdas Ji Vaaran',
-    fullName: 'Vaaran Bhai Gurdas Ji',
-    gurmukhiName: 'ਵਾਰਾਂ ਭਾਈ ਗੁਰਦਾਸ ਜੀ',
+    shortName: 'Bhai Gurdas Ji Vaaran & Kabit Savaiye',
+    fullName: 'Vaaran & Kabit Savaiye Bhai Gurdas Ji',
+    gurmukhiName: 'ਵਾਰਾਂ ਤੇ ਕਬਿੱਤ ਸਵੱਯੇ ਭਾਈ ਗੁਰਦਾਸ ਜੀ',
     maxAng: 40,
     unitLabel: 'Vaar',
-    description: 'Key to Gurbani — 40 heroic Vaars illuminating Gurmat philosophy and Sikh history.',
+    description: 'Key to Gurbani — 40 heroic Vaars and Kabit Savaiye illuminating Gurmat philosophy and Sikh history.',
   },
   bnl: {
     id: 'bnl',
@@ -282,14 +282,14 @@ export const GURBANI_CORPUS: Shabad[] = [
     ],
   },
   {
-    id: 'sggs-611-hukamnama',
+    id: 'sggs-611-mukhvaak',
     granth: 'sggs',
     ang: 611,
     titleGurmukhi: 'ਸੋਰਠਿ ਮਹਲਾ ੫ ॥ ਗੁਰੁ ਪੂਰਾ ਭੇਟਿਓ ਵਡਭਾਗੀ',
-    titleEnglish: 'Today’s Hukamnama — Sorath Mahalla 5',
+    titleEnglish: 'Daily Mukhvaak — Sorath Mahalla 5',
     raag: 'Raag Sorath',
     author: 'Sri Guru Arjan Dev Ji',
-    section: 'Daily Mukhwak (Hukamnama)',
+    section: 'Daily Mukhvaak (ਮੁੱਖਵਾਕ)',
     tuks: [
       {
         id: 'sggs-611-1',
@@ -667,4 +667,4 @@ export const GURBANI_CORPUS: Shabad[] = [
   },
 ];
 
-export const TODAYS_HUKAMNAMA_ID = 'sggs-611-hukamnama';
+export const DAILY_MUKHVAAK_DEFAULT_ID = 'sggs-611-mukhvaak';

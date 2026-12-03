@@ -47,6 +47,9 @@ const PresenterMode = lazy(() =>
 const QueueDrawer = lazy(() =>
   import('./components/QueueDrawer').then((m) => ({ default: m.QueueDrawer })),
 );
+const SimranCounter = lazy(() =>
+  import('./components/SimranCounter').then((m) => ({ default: m.SimranCounter })),
+);
 
 const RouteLoadingFallback: React.FC = () => (
   <div
@@ -84,10 +87,43 @@ function normalizeRoute(pathname: string): AppRoute {
       return '/gutka';
     case '/reader':
       return '/reader';
+    case '/simran':
+      return '/simran';
     case '/pothi-present':
       return '/pothi-present';
     default:
       return '/';
+  }
+}
+
+function resolveInitialTargetFromUrl(activePothiId: string): ReaderTarget | null {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const baaniParam = params.get('baani');
+    if (baaniParam) {
+      const normalizedBaani =
+        baaniParam === 'japneesan' ? 'japji-sahib' : baaniParam;
+      const pothiId = params.get('pothi') || activePothiId;
+      return { mode: 'baani', baaniId: normalizedBaani, pothiId };
+    }
+    const granthParam = params.get('granth') as GranthId | null;
+    const angParam = Number(params.get('ang'));
+    if (
+      granthParam &&
+      granthParam in GRANTH_CATALOG &&
+      Number.isFinite(angParam) &&
+      angParam >= 1
+    ) {
+      const maxAng = GRANTH_CATALOG[granthParam].maxAng;
+      return {
+        mode: 'ang',
+        granth: granthParam,
+        ang: Math.max(1, Math.min(maxAng, Math.floor(angParam))),
+      };
+    }
+    return null;
+  } catch {
+    return null;
   }
 }
 
@@ -158,21 +194,25 @@ export const App: React.FC = () => {
   const [history, setHistory] = useState<HistoryEntry[]>(() =>
     readStoredArray<HistoryEntry>(STORAGE_KEYS.history, []),
   );
-  const [readerTarget, setReaderTarget] = useState<ReaderTarget>(() =>
-    readStoredTarget({
+  const [readerTarget, setReaderTarget] = useState<ReaderTarget>(() => {
+    const fromUrl = resolveInitialTargetFromUrl(activePothiId);
+    if (fromUrl) return fromUrl;
+    return readStoredTarget({
       mode: 'ang',
       granth: 'sggs',
       ang: readStoredJson(STORAGE_KEYS.sehaj, DEFAULT_SEHAJ_PROGRESS).sggs,
-    }),
-  );
+    });
+  });
   const [queueOpen, setQueueOpen] = useState(false);
   const [presenterStartIndex, setPresenterStartIndex] = useState(0);
 
-  // Consolidate legacy /pothi paths to / cleanly in the address bar
+  // Consolidate legacy /pothi paths to / cleanly and strip consumed shortcut query params
   useEffect(() => {
     const clean = window.location.pathname.replace(/\/+$/, '') || '/';
     if (clean === '/pothi' || clean.startsWith('/pothi/')) {
       window.history.replaceState({}, '', '/');
+    } else if (window.location.search && clean === '/reader') {
+      window.history.replaceState({}, '', '/reader');
     }
   }, []);
 
@@ -587,6 +627,16 @@ export const App: React.FC = () => {
               bookmarks={bookmarks}
               onToggleBookmark={handleToggleBookmark}
               onOpenBookmark={handleOpenSavedItem}
+            />
+          </Suspense>
+        )}
+
+        {route === '/simran' && (
+          <Suspense fallback={<RouteLoadingFallback />}>
+            <SimranCounter
+              settings={settings}
+              onOpenBaani={handleOpenBaani}
+              onNavigate={navigate}
             />
           </Suspense>
         )}

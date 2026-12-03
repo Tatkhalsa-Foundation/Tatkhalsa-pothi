@@ -72,11 +72,17 @@
 }
 
 .font-gurmukhi-noto {
-  font-family: 'Noto Sans Gurmukhi', 'Mukta Mahee', 'Raavi', 'Gurmukhi MN', sans-serif;
+  font-family: 'Noto Sans Gurmukhi', sans-serif;
   font-feature-settings: 'kern' 1, 'liga' 1;
 }
 
-.dark .font-gurmukhi-noto {
+.font-gurmukhi-serif {
+  font-family: 'Noto Serif Gurmukhi', 'Noto Sans Gurmukhi', serif;
+  font-feature-settings: 'kern' 1, 'liga' 1;
+}
+
+.dark .font-gurmukhi-noto,
+.dark .font-gurmukhi-serif {
   letter-spacing: 0.012em;
 }
 

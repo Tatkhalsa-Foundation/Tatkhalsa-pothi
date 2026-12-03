@@ -10,7 +10,7 @@ import {
   Radio,
   X,
 } from 'lucide-react';
-import { GURBANI_CORPUS, TODAYS_HUKAMNAMA_ID } from '../data/gurbaniCorpus';
+import { DAILY_MUKHVAAK_DEFAULT_ID, GURBANI_CORPUS } from '../data/gurbaniCorpus';
 import type { QueueItem, ReaderSettings } from '../types/pothi';
 import { toLarivaar, transliterateGurmukhi } from '../utils/gurbaniSearch';
 import {
@@ -35,19 +35,19 @@ export const PresenterMode: React.FC<PresenterModeProps> = ({
 }) => {
   const effectiveItems = useMemo<QueueItem[]>(() => {
     if (queue.length > 0) return queue;
-    const hukam =
-      GURBANI_CORPUS.find((s) => s.id === TODAYS_HUKAMNAMA_ID) ?? GURBANI_CORPUS[0];
+    const mukhvaak =
+      GURBANI_CORPUS.find((s) => s.id === DAILY_MUKHVAAK_DEFAULT_ID) ?? GURBANI_CORPUS[0];
     return [
       {
-        id: `shabad:${hukam.id}`,
+        id: `shabad:${mukhvaak.id}`,
         sourceType: 'shabad',
-        sourceId: hukam.id,
-        titleGurmukhi: hukam.titleGurmukhi,
-        titleEnglish: hukam.titleEnglish,
-        subtitle: `Sri Guru Granth Sahib Ji · Ang ${hukam.ang} · ${hukam.raag}`,
-        granth: hukam.granth,
-        ang: hukam.ang,
-        tuks: hukam.tuks,
+        sourceId: mukhvaak.id,
+        titleGurmukhi: mukhvaak.titleGurmukhi,
+        titleEnglish: mukhvaak.titleEnglish,
+        subtitle: `Sri Guru Granth Sahib Ji · Ang ${mukhvaak.ang} · ${mukhvaak.raag}`,
+        granth: mukhvaak.granth,
+        ang: mukhvaak.ang,
+        tuks: mukhvaak.tuks,
       },
     ];
   }, [queue]);
@@ -311,7 +311,7 @@ export const PresenterMode: React.FC<PresenterModeProps> = ({
             <p
               lang="pa"
               data-testid="presenter-gurmukhi"
-              className={`font-gurmukhi-noto leading-[1.65] break-words ${settings.larivaar ? 'larivaar-mode' : ''}`}
+              className={`${settings.fontFamily === 'Noto Serif Gurmukhi' ? 'font-gurmukhi-serif' : 'font-gurmukhi-noto'} leading-[1.65] break-words ${settings.larivaar ? 'larivaar-mode' : ''}`}
               style={{ fontSize: `${fontScale}px` }}
             >
               {settings.larivaar ? toLarivaar(activeTuk.gurmukhi) : activeTuk.gurmukhi}

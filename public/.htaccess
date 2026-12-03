@@ -7,6 +7,8 @@
   AddType image/webp .webp
   AddType font/woff2 .woff2
   AddType font/woff .woff
+  AddType application/wasm .wasm
+  AddType application/x-sqlite3 .sqlite
 </IfModule>
 
 <IfModule mod_expires.c>
@@ -64,10 +66,11 @@
   RewriteCond %{REQUEST_FILENAME} -d
   RewriteRule ^ - [L]
 
-  # Never rewrite missing hashed assets to index.html (prevents text/html MIME errors)
+  # Never rewrite missing hashed assets or SQLite/WASM data files to index.html
   RewriteRule ^assets/ - [R=404,L]
-  RewriteRule \.(js|mjs|css|map|json|webmanifest|svg|png|jpe?g|webp|gif|ico|woff2|woff|xml|txt)$ - [R=404,L]
+  RewriteRule ^data/ - [R=404,L]
+  RewriteRule \.(js|mjs|css|map|json|webmanifest|svg|png|jpe?g|webp|gif|ico|woff2|woff|wasm|sqlite|xml|txt)$ - [R=404,L]
 
-  # SPA fallback for client routes (/searcher, /gurbani, /gutka, /reader, /pothi-present)
+  # SPA fallback for client routes (/searcher, /gurbani, /gutka, /reader, /simran, /pothi-present)
   RewriteRule ^ /index.html [L]
 </IfModule>

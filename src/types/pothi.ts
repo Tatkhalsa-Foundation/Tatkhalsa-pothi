@@ -2,7 +2,26 @@ export type GranthId = 'sggs' | 'dasam' | 'sarbloh' | 'bgv' | 'bnl';
 
 export type ThemeMode = 'light' | 'parchment' | 'dark';
 
-export type GurmukhiFont = 'Noto Sans Gurmukhi';
+export type GurmukhiFont = 'Noto Sans Gurmukhi' | 'Noto Serif Gurmukhi';
+
+export type MukhvaakSession = 'morning' | 'evening';
+
+export type MukhvaakGranthTab = 'sggs' | 'dasam' | 'sarbloh';
+
+export type SimranMantra = 'gurmantar' | 'mool-mantar';
+
+export type SimranBeadPreset = 27 | 54 | 108;
+
+export interface SimranState {
+  mantra: SimranMantra;
+  preset: SimranBeadPreset;
+  currentBeads: number;
+  todayMalas: number;
+  todayBeads: number;
+  totalBeads: number;
+  lastDateKey: string;
+  hapticsEnabled: boolean;
+}
 
 export type AppRoute =
   | '/'
@@ -10,6 +29,7 @@ export type AppRoute =
   | '/gurbani'
   | '/gutka'
   | '/reader'
+  | '/simran'
   | '/pothi-present';
 
 export interface VishraamMark {
@@ -25,7 +45,7 @@ export interface Tuk {
   gurmukhi: string;
   /** Empty schema hook reserved strictly for Tatkhalsa Foundation's future original translations */
   inHouseTranslation?: string;
-  /** Empty schema hook reserved strictly for verified public-domain late-19th-century Faridkot Vala Teeka */
+  /** Public-domain late-19th-century Faridkot Vala Teeka / Arth loaded lazily from tatkhalsa_pothi_teeka_pd.sqlite */
   faridkotTeeka?: string;
   /** Empty schema hook reserved strictly for Tatkhalsa Foundation's future original Vishraam data */
   inHouseVishraam?: VishraamMark[];
@@ -102,6 +122,9 @@ export interface ReaderSettings {
   larivaar: boolean;
   /** Algorithmic phonetic Romanization derived strictly from Unicode Gurmukhi */
   showTransliteration: boolean;
+  /** Lazy-loaded public-domain Teeka/Arth (tatkhalsa_pothi_teeka_pd.sqlite), OFF by default */
+  showTeeka: boolean;
+  fontFamily: GurmukhiFont;
   fontSize: number;
   theme: ThemeMode;
   /** Warns before accidental browser reload/exit during active Paath */
