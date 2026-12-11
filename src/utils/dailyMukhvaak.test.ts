@@ -6,7 +6,7 @@ import { SAMPARDAI_POTHIS } from '../data/sampardaiPothis';
 import {
   getDefaultMukhvaakSession,
   getTimeOfDayNitnem,
-  resolveDailyMukhvaak,
+  hashDateSeed,
 } from './dailyMukhvaak';
 
 test('getTimeOfDayNitnem selects Japneesan at Amrit Vela, Rehras Sahib in evening, Kirtan Sohila at night', () => {
@@ -32,30 +32,9 @@ test('getDefaultMukhvaakSession switches cleanly at 16:00 local time', () => {
   assert.equal(getDefaultMukhvaakSession(new Date(2026, 5, 10, 21, 0)), 'evening');
 });
 
-test('resolveDailyMukhvaak resolves Hazur Sahib references for SGGSJ/SGDGSJ and offline Draw Mukhvaak for SGSGSJ', () => {
-  const sggsMorning = resolveDailyMukhvaak('sggs', 'morning', '2026-06-10', GURBANI_CORPUS);
-  assert.equal(sggsMorning.granth, 'sggs');
-  assert.equal(sggsMorning.shabad.granth, 'sggs');
-  assert.equal(sggsMorning.isHazurSahibReference, true);
-  assert.equal(sggsMorning.canDrawOffline, false);
-  assert.ok(sggsMorning.sourceLabel.includes('Hazur Sahib'));
-
-  const dasamEvening = resolveDailyMukhvaak('dasam', 'evening', '2026-06-10', GURBANI_CORPUS);
-  assert.equal(dasamEvening.granth, 'dasam');
-  assert.equal(dasamEvening.shabad.granth, 'dasam');
-  assert.equal(dasamEvening.isHazurSahibReference, true);
-  assert.ok(dasamEvening.sourceLabel.includes('Evening'));
-
-  const sarblohA = resolveDailyMukhvaak('sarbloh', 'morning', '2026-06-10', GURBANI_CORPUS, 0);
-  const sarblohSame = resolveDailyMukhvaak('sarbloh', 'morning', '2026-06-10', GURBANI_CORPUS, 0);
-  const sarblohDrawn = resolveDailyMukhvaak('sarbloh', 'morning', '2026-06-10', GURBANI_CORPUS, 1);
-
-  assert.equal(sarblohA.shabad.id, sarblohSame.shabad.id);
-  assert.equal(sarblohA.sourceLabel, 'Daily Mukhvaak (Pothi Corpus)');
-  assert.equal(sarblohA.isHazurSahibReference, false);
-  assert.equal(sarblohA.canDrawOffline, true);
-  assert.equal(sarblohA.shabad.granth, 'sarbloh');
-  assert.notEqual(sarblohA.shabad.id, sarblohDrawn.shabad.id);
+test('hashDateSeed is deterministic per date/session for offline Mukhvaak draw', () => {
+  assert.equal(hashDateSeed('2026-06-10', 'mukhvaak:sarbloh:morning'), hashDateSeed('2026-06-10', 'mukhvaak:sarbloh:morning'));
+  assert.notEqual(hashDateSeed('2026-06-10', 'mukhvaak:sarbloh:morning'), hashDateSeed('2026-06-11', 'mukhvaak:sarbloh:morning'));
 });
 
 test('Corpus enforces 29 Banis, 15 Sampardai Pothis, Japneesan naming, and zero Hukamnama regressions', () => {

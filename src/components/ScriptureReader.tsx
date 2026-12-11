@@ -44,7 +44,7 @@ import {
   type AngPayload,
   pothiCorpusClient,
 } from '../utils/pothiCorpusClient';
-import { getPothiById, resolveBaaniForPothi } from '../utils/pothiState';
+import { getBaniSequenceForPothi, getPothiById, resolveBaaniForPothi } from '../utils/pothiState';
 import { SanthyaAudioBar } from './SanthyaAudioBar';
 import { TukLine } from './TukLine';
 
@@ -127,7 +127,8 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
   onToggleBookmark,
   onOpenBookmark,
 }) => {
-  const [showControls, setShowControls] = useState(true);
+  // Mobile: controls collapsed by default so Gurbani is immediately visible.
+  const [showControls, setShowControls] = useState(() => typeof window === 'undefined' || window.innerWidth >= 768);
   const [showBookmarksPanel, setShowBookmarksPanel] = useState(false);
   const [showJumpModal, setShowJumpModal] = useState(false);
   const [angInput, setAngInput] = useState('');
@@ -148,6 +149,12 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
   const [teekaStatus, setTeekaStatus] = useState<'idle' | 'loading' | 'ready' | 'unavailable'>('idle');
   const queriedTeekaIdsRef = useRef<Set<string>>(new Set());
 
+  // Full Bani text from SQLite (tk_bani_lines), with continuous next-Bani scroll.
+  const [loadedBanis, setLoadedBanis] = useState<Array<{ slug: string; tuks: Tuk[] }>>([]);
+  const [baniLoading, setBaniLoading] = useState(false);
+  const baniSentinelRef = useRef<HTMLDivElement | null>(null);
+  const loadingBaniRef = useRef(false);
+
   const tukRefs = useRef<Array<HTMLDivElement | null>>([]);
   const angSectionRefs = useRef<Map<number, HTMLElement>>(new Map());
   const topSentinelRef = useRef<HTMLDivElement | null>(null);
@@ -165,6 +172,73 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
   useEffect(() => {
     setActiveTukIndex(null);
   }, [target]);
+
+  // Nitnem / Sundar Gutka mode: ONLY original Gurmukhi by default.
+  useEffect(() => {
+    if (target.mode === 'baani') {
+      onUpdateSettings({ showTransliteration: false, showTeeka: false });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target.mode, target.mode === 'baani' ? target.baaniId : '']);
+
+  const loadBani = useCallback(async (slug: string, pothiId: string) => {
+    const data = resolveBaaniForPothi(pothiId, slug);
+    if (!data?.baani.tkBaniId) return null;
+    const payload = await pothiCorpusClient.getBani(data.baani.tkBaniId);
+    if (!payload) return null;
+    const variant = data.pothi.baaniVariants[slug];
+    return {
+      slug,
+      tuks: [
+        data.pothi.manglacharan,
+        ...(variant?.extraOpeningTuks ?? []),
+        ...payload.tuks,
+        ...(variant?.extraClosingTuks ?? []),
+      ],
+    };
+  }, []);
+
+  useEffect(() => {
+    if (target.mode !== 'baani') { setLoadedBanis([]); return; }
+    let cancelled = false;
+    setBaniLoading(true);
+    setLoadedBanis([]);
+    void loadBani(target.baaniId, target.pothiId).then((loaded) => {
+      if (cancelled) return;
+      setLoadedBanis(loaded ? [loaded] : []);
+      setBaniLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [target, loadBani]);
+
+  const appendNextBani = useCallback(async () => {
+    if (target.mode !== 'baani' || loadingBaniRef.current || loadedBanis.length === 0) return;
+    const sequence = getBaniSequenceForPothi(target.pothiId);
+    const lastSlug = loadedBanis[loadedBanis.length - 1].slug;
+    const idx = sequence.findIndex((b) => b.id === lastSlug);
+    const next = sequence[idx + 1];
+    if (!next) return;
+    loadingBaniRef.current = true;
+    setBaniLoading(true);
+    try {
+      const loaded = await loadBani(next.id, target.pothiId);
+      if (loaded) setLoadedBanis((prev) => prev.some((b) => b.slug === loaded.slug) ? prev : [...prev, loaded]);
+    } finally {
+      loadingBaniRef.current = false;
+      setBaniLoading(false);
+    }
+  }, [target, loadedBanis, loadBani]);
+
+  useEffect(() => {
+    if (target.mode !== 'baani' || typeof IntersectionObserver === 'undefined') return;
+    const el = baniSentinelRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) void appendNextBani();
+    }, { rootMargin: '300px 0px' });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [target.mode, appendNextBani]);
 
   useEffect(() => {
     const onScroll = () => {
@@ -368,6 +442,7 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
     if (target.mode === 'baani') {
       const data = resolveBaaniForPothi(target.pothiId, target.baaniId);
       if (data) {
+        const fullTuks = loadedBanis.find((b) => b.slug === target.baaniId)?.tuks ?? [];
         const queueItem: QueueItem = {
           id: `baani:${data.pothi.id}:${data.baani.id}`,
           sourceType: 'baani',
@@ -376,7 +451,7 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
           titleEnglish: `${data.baani.nameEnglish} (${data.pothi.name})`,
           subtitle: `${data.pothi.name} · ${data.baani.timeOfDay}`,
           granth: data.baani.granthSource,
-          tuks: data.tuks,
+          tuks: fullTuks,
         };
         const bookmarkCandidate: Omit<BookmarkItem, 'savedAt'> = {
           id: `baani:${data.pothi.id}:${data.baani.id}`,
@@ -393,7 +468,7 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
           headingEnglish: data.baani.nameEnglish,
           metaLine: `${data.pothi.name} · ${data.baani.timeOfDay} · ${GRANTH_CATALOG[data.baani.granthSource].shortName}`,
           maryadaNote: data.openingNote,
-          tuks: data.tuks,
+          tuks: fullTuks,
           queueItem,
           bookmarkCandidate,
           activeGranth: data.baani.granthSource,
@@ -527,15 +602,14 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
       activeRaag: visibleRaag || currentAngPayload.raag,
       highlightTukId: target.mode === 'ang' ? target.highlightTukId : undefined,
     };
-  }, [target, loadedAngs, visibleAng, visibleRaag]);
+  }, [target, loadedAngs, loadedBanis, visibleAng, visibleRaag]);
 
   // Collect all currently rendered Tuks for lazy Teeka fetching ONLY when settings.showTeeka is ON
   const allDisplayedTuks: Tuk[] = useMemo(() => {
-    if (target.mode === 'ang') {
-      return loadedAngs.flatMap((a) => a.tuks);
-    }
+    if (target.mode === 'ang') return loadedAngs.flatMap((a) => a.tuks);
+    if (target.mode === 'baani') return loadedBanis.flatMap((b) => b.tuks);
     return resolved.tuks;
-  }, [target.mode, loadedAngs, resolved.tuks]);
+  }, [target.mode, loadedAngs, loadedBanis, resolved.tuks]);
 
   useEffect(() => {
     if (!settings.showTeeka) return;
@@ -549,10 +623,7 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
     setTeekaStatus('loading');
 
     void pothiCorpusClient
-      .getLazyTeeka(
-        unqueried.map((t) => t.id),
-        unqueried.map((t) => t.gurmukhi),
-      )
+      .getLazyTeeka(unqueried.map((t) => t.id))
       .then((result) => {
         if (cancelled) return;
         if (Object.keys(result.teekaByTukId).length > 0) {
@@ -565,15 +636,6 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
       cancelled = true;
     };
   }, [settings.showTeeka, allDisplayedTuks]);
-
-  const landmarkAngsForGranth = useMemo(() => {
-    const granth = resolved.activeGranth;
-    return Array.from(
-      new Set(
-        GRANTH_SHABADS.filter((s) => s.granth === granth).map((s) => s.ang),
-      ),
-    ).sort((a, b) => a - b);
-  }, [resolved.activeGranth]);
 
   const isQueued = resolved.queueItem
     ? queue.some((q) => q.id === resolved.queueItem?.id)
@@ -811,7 +873,7 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
               value={angInput}
               onChange={(e) => setAngInput(e.target.value)}
               placeholder={`Go to ${activeGranthMeta.unitLabel}...`}
-              className="w-28 rounded-lg border pothi-divider bg-[var(--surface-canvas)] px-2.5 py-2 text-xs font-mono-nums text-[var(--ink-primary)] min-h-[38px]"
+              className="w-40 rounded-lg border pothi-divider bg-[var(--surface-canvas)] px-2.5 py-2 text-xs font-mono-nums text-[var(--ink-primary)] min-h-[38px]"
             />
             <button
               type="submit"
@@ -822,36 +884,6 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
           </form>
         </div>
 
-        {/* Indexed Landmark Ang Quick Shortcuts */}
-        <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          <span className="text-[var(--ink-muted)] mr-1">
-            Indexed {activeGranthMeta.unitLabel}s:
-          </span>
-          {landmarkAngsForGranth.map((angNum) => {
-            const isCurrent = target.mode === 'ang' && resolved.activeAng === angNum;
-            return (
-              <button
-                key={angNum}
-                type="button"
-                onClick={() => {
-                  onUpdateSehajAng(resolved.activeGranth, angNum);
-                  onChangeTarget({
-                    mode: 'ang',
-                    granth: resolved.activeGranth,
-                    ang: angNum,
-                  });
-                }}
-                className={`rounded-md px-2.5 py-1 font-mono-nums cursor-pointer ${
-                  isCurrent
-                    ? 'bg-[var(--accent-gold)] text-white dark:text-[#0B1220] font-semibold'
-                    : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-                }`}
-              >
-                {angNum}
-              </button>
-            );
-          })}
-        </div>
       </section>
 
       {/* Typography, Font, Larivaar, Phonetic, Lazy Teeka, Exit Guard & Theme Controls */}
@@ -1131,6 +1163,11 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
                     <p className="text-sm font-medium text-[var(--ink-secondary)]">
                       {angBlock.headingEnglish}
                     </p>
+                    {angBlock.granth === 'sarbloh' && (
+                      <p className="inline-flex rounded-md border border-[var(--accent-gold)] bg-[var(--accent-gold-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-primary)]">
+                        Partial text available — 78 lines in Pothi database
+                      </p>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -1224,32 +1261,10 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
                       Sehaj Paath Bookmark Saved at {angBlock.unitLabel} {angBlock.ang}
                     </p>
                     <p className="text-sm text-[var(--ink-muted)] max-w-lg mx-auto">
-                      Your independent Sehaj Paath bookmark for{' '}
-                      <strong>{activeGranthMeta.fullName}</strong> is saved locally at{' '}
-                      {angBlock.unitLabel} {angBlock.ang} of {angBlock.maxAng}. Mount{' '}
-                      <span className="font-mono-nums">/data/tatkhalsa_pothi_lite.sqlite</span> for all{' '}
-                      {angBlock.maxAng} {angBlock.unitLabel}s offline, or open an indexed landmark{' '}
-                      {angBlock.unitLabel} below.
+                      {angBlock.granth === 'sarbloh'
+                        ? 'The Pothi database currently holds only 78 Sri Guru Sarabloh Granth Sahib Ji lines in 2 sections — full Granth text is not yet in the database.'
+                        : 'Loading from the Pothi database… if this persists, the database could not be loaded on this device.'}
                     </p>
-                    <div className="flex flex-wrap justify-center gap-2 pt-1">
-                      {landmarkAngsForGranth.map((angNum) => (
-                        <button
-                          key={angNum}
-                          type="button"
-                          onClick={() => {
-                            onUpdateSehajAng(angBlock.granth, angNum);
-                            onChangeTarget({
-                              mode: 'ang',
-                              granth: angBlock.granth,
-                              ang: angNum,
-                            });
-                          }}
-                          className="rounded-lg border pothi-divider bg-[var(--surface-subtle)] px-3.5 py-2 text-xs font-mono-nums font-medium text-[var(--ink-primary)] hover:border-[var(--accent-gold)] cursor-pointer"
-                        >
-                          Open {angBlock.unitLabel} {angNum}
-                        </button>
-                      ))}
-                    </div>
                   </div>
                 )}
               </article>
@@ -1352,8 +1367,11 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
             </div>
           )}
 
+          {target.mode === 'baani' && baniLoading && loadedBanis.length === 0 && (
+            <p className="py-8 text-center text-sm text-[var(--ink-muted)]">Loading full Baani from the Pothi database…</p>
+          )}
           <div className="divide-y pothi-divider">
-            {resolved.tuks.map((tuk, index) => (
+            {(target.mode === 'baani' ? loadedBanis.flatMap((b) => b.tuks) : resolved.tuks).map((tuk, index) => (
               <div
                 key={tuk.id}
                 ref={(el) => {
@@ -1376,6 +1394,15 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
             ))}
           </div>
         </article>
+      )}
+
+      {target.mode === 'baani' && (
+        <div ref={baniSentinelRef} className="flex justify-center py-2">
+          <button type="button" disabled={baniLoading} onClick={() => void appendNextBani()}
+            className="rounded-lg border pothi-divider pothi-surface px-4 py-2 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--accent-gold)] cursor-pointer min-h-[38px]">
+            {baniLoading ? 'Loading…' : 'Continue to Next Baani'}
+          </button>
+        </div>
       )}
 
       {/* Quick Jump-to-Ang Modal */}
@@ -1443,32 +1470,6 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
               </div>
             </form>
 
-            <div className="space-y-2 pt-2 border-t pothi-divider">
-              <p className="text-xs font-medium text-[var(--ink-muted)]">
-                Quick Landmark {activeGranthMeta.unitLabel}s
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {landmarkAngsForGranth.map((angNum) => (
-                  <button
-                    key={angNum}
-                    type="button"
-                    onClick={() => {
-                      onUpdateSehajAng(resolved.activeGranth, angNum);
-                      onChangeTarget({
-                        mode: 'ang',
-                        granth: resolved.activeGranth,
-                        ang: angNum,
-                      });
-                      setShowJumpModal(false);
-                      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-                    }}
-                    className="rounded-lg border pothi-divider bg-[var(--surface-subtle)] px-3 py-1.5 text-xs font-mono-nums font-medium text-[var(--ink-primary)] hover:border-[var(--accent-gold)] cursor-pointer min-h-[34px]"
-                  >
-                    {activeGranthMeta.unitLabel} {angNum}
-                  </button>
-                ))}
-              </div>
-            </div>
           </div>
         </div>
       )}

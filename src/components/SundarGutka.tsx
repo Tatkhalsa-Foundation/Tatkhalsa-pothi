@@ -40,7 +40,7 @@ export const SundarGutka: React.FC<SundarGutkaProps> = ({
 
   const activePothi = getPothiById(activePothiId);
   const orderedNitnem = getOrderedNitnemForPothi(activePothiId);
-  const additionalCollections = getAdditionalCollections();
+  const additionalCollections = getAdditionalCollections(activePothiId);
 
   const isBaaniQueued = (baaniId: string) =>
     queue.some((q) => q.id === `baani:${activePothiId}:${baaniId}`);
@@ -190,7 +190,7 @@ export const SundarGutka: React.FC<SundarGutkaProps> = ({
                       {String(idx + 1).padStart(2, '0')}
                     </span>
                     <span aria-hidden="true"> · </span>
-                    <span>{baani.timeOfDay}</span>
+                    <span>{baani.timeOfDay}{baani.lineCount ? ` · ${baani.lineCount} lines` : ''}</span>
                     <span aria-hidden="true"> · </span>
                     <span>{GRANTH_CATALOG[baani.granthSource].shortName}</span>
                   </p>

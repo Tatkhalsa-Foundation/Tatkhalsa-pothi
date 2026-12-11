@@ -75,6 +75,9 @@ export interface BaaniCollection {
   timeOfDay: string;
   granthSource: GranthId;
   description: string;
+  /** tk_banis.tk_bani_id in tatkhalsa_pothi_lite.sqlite; full text loads from DB. */
+  tkBaniId?: number;
+  lineCount?: number;
   tuks: Tuk[];
 }
 

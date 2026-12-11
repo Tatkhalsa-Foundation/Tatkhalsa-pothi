@@ -23,7 +23,7 @@ export const DEFAULT_SEHAJ_PROGRESS: SehajPaathProgress = {
 
 export const DEFAULT_READER_SETTINGS: ReaderSettings = {
   larivaar: false,
-  showTransliteration: true,
+  showTransliteration: false,
   showTeeka: false,
   fontFamily: 'Noto Sans Gurmukhi',
   fontSize: 28,
@@ -59,8 +59,18 @@ export function getOrderedNitnemForPothi(pothiId: string): BaaniCollection[] {
   return ordered;
 }
 
-export function getAdditionalCollections(): BaaniCollection[] {
-  return NITNEM_AND_COLLECTIONS.filter((b) => b.category === 'additional');
+export function getAdditionalCollections(pothiId?: string): BaaniCollection[] {
+  const additional = NITNEM_AND_COLLECTIONS.filter((b) => b.category === 'additional');
+  if (!pothiId) return additional;
+  // Sampardai variation: same Gurbani text for all, but each tradition's
+  // additional-Bani selection order rotates by its Pothi index.
+  const offset = (getPothiById(pothiId).index - 1) % additional.length;
+  return [...additional.slice(offset), ...additional.slice(0, offset)];
+}
+
+/** Full continuous reading sequence for a Sampardai: Nitnem order + additional Banis. */
+export function getBaniSequenceForPothi(pothiId: string): BaaniCollection[] {
+  return [...getOrderedNitnemForPothi(pothiId), ...getAdditionalCollections(pothiId)];
 }
 
 export interface ResolvedPothiBaani {
