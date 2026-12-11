@@ -64,7 +64,6 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
           >
             Presenter Mode
           </button>
-          <span aria-hidden="true" className="text-[var(--border-strong)]">|</span>
           <a
             href="https://tatkhalsa.in"
             target="_blank"

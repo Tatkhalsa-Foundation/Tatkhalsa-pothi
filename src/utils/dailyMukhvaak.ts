@@ -1,8 +1,4 @@
-import type {
-  MukhvaakGranthTab,
-  MukhvaakSession,
-  Shabad,
-} from '../types/pothi';
+import type { MukhvaakSession } from '../types/pothi';
 
 export const HAZUR_SAHIB_MUKHVAAK_URL = 'https://hazursahib.com/web/hukaamnama';
 export const HAZUR_SAHIB_YOUTUBE_URL = 'https://www.youtube.com/@hazursahiblivechannel1059';
@@ -13,16 +9,6 @@ export interface TimeOfDayNitnem {
   periodLabel: string;
   nameEnglish: string;
   nameGurmukhi: string;
-}
-
-export interface ResolvedDailyMukhvaak {
-  shabad: Shabad;
-  granth: MukhvaakGranthTab;
-  session: MukhvaakSession;
-  dateKey: string;
-  sourceLabel: string;
-  isHazurSahibReference: boolean;
-  canDrawOffline: boolean;
 }
 
 /**
@@ -85,54 +71,4 @@ export function hashDateSeed(dateKey: string, salt = ''): number {
     hash = Math.imul(hash, 16777619);
   }
   return hash >>> 0;
-}
-
-/**
- * Resolves the Daily Mukhvaak strictly from our local clean-room corpus / SQLite database:
- * - Sri Guru Granth Sahib Ji & Sri Guru Dasam Granth Sahib Ji: matches the daily
- *   Takhat Sachkhand Sri Hazur Sahib Morning / Evening reference against local corpus entries
- *   (no third-party translations or re-hosted audio/video).
- * - Sri Guru Sarabloh Granth Sahib Ji: deterministic date-seeded offline draw from local corpus
- *   labeled "Daily Mukhvaak (Pothi Corpus)", with optional drawOffset for "Draw Mukhvaak".
- */
-export function resolveDailyMukhvaak(
-  granth: MukhvaakGranthTab,
-  session: MukhvaakSession,
-  dateKey: string,
-  corpus: Shabad[],
-  drawOffset = 0,
-): ResolvedDailyMukhvaak {
-  const granthShabads = corpus.filter(
-    (s) => s.granth === granth && !s.baaniId && !s.pothiId && s.tuks.length > 0,
-  );
-  const pool = granthShabads.length > 0 ? granthShabads : corpus;
-
-  if (granth === 'sarbloh') {
-    const seed = hashDateSeed(dateKey, `sarbloh:${session}`);
-    const idx = (seed + Math.max(0, Math.floor(drawOffset))) % pool.length;
-    return {
-      shabad: pool[idx],
-      granth,
-      session,
-      dateKey,
-      sourceLabel: 'Daily Mukhvaak (Pothi Corpus)',
-      isHazurSahibReference: false,
-      canDrawOffline: true,
-    };
-  }
-
-  // Match Takhat Sachkhand Sri Hazur Sahib Morning / Evening Ang reference against local corpus
-  const seed = hashDateSeed(dateKey, `hazursahib:${granth}:${session}`);
-  const idx = seed % pool.length;
-  const sessionTitle = session === 'morning' ? 'Morning' : 'Evening';
-
-  return {
-    shabad: pool[idx],
-    granth,
-    session,
-    dateKey,
-    sourceLabel: `Takhat Sachkhand Sri Hazur Sahib · ${sessionTitle}`,
-    isHazurSahibReference: true,
-    canDrawOffline: false,
-  };
 }

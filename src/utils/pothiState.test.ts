@@ -64,14 +64,15 @@ test('strict Maryada isolation keeps Baani notes and Nitnem order separate per P
   assert.ok(buddhaChaupai && sgpcChaupai);
   assert.notEqual(buddhaChaupai.openingNote, sgpcChaupai.openingNote);
   assert.notEqual(buddhaChaupai.tuks[0].gurmukhi, sgpcChaupai.tuks[0].gurmukhi);
+  assert.equal(buddhaChaupai.baani.tkBaniId, 9);
 });
 
-test('Sehaj Paath tracks independent Ang progress across all 5 Granths including Sri Guru Sarabloh Granth Sahib Ji 1-1040', () => {
+test('Sehaj Paath tracks independent Ang progress across all 5 Granths with honest Sarabloh database scope (2 sections, 78 lines)', () => {
   assert.equal(GRANTH_CATALOG.sggs.maxAng, 1430);
   assert.equal(GRANTH_CATALOG.dasam.maxAng, 1428);
-  assert.equal(GRANTH_CATALOG.sarbloh.maxAng, 1040);
-  assert.equal(GRANTH_CATALOG.bgv.maxAng, 40);
-  assert.equal(GRANTH_CATALOG.bnl.maxAng, 50);
+  assert.equal(GRANTH_CATALOG.sarbloh.maxAng, 2);
+  assert.equal(GRANTH_CATALOG.bgv.maxAng, 42);
+  assert.equal(GRANTH_CATALOG.bnl.maxAng, 14);
 
   let progress = { ...DEFAULT_SEHAJ_PROGRESS };
   progress = updateGranthAng(progress, 'sggs', 394);
@@ -88,7 +89,7 @@ test('Sehaj Paath tracks independent Ang progress across all 5 Granths including
 
   // Bounds clamping
   const clamped = updateGranthAng(progress, 'sarbloh', 2500);
-  assert.equal(clamped.sarbloh, 1040);
+  assert.equal(clamped.sarbloh, 2);
   assert.equal(clamped.sggs, 394);
 });
 
@@ -127,7 +128,7 @@ test('Bookmarks and Reading History helpers toggle, deduplicate, and bound histo
     kind: 'ang' as const,
     titleGurmukhi: 'ਸ੍ਰੀ ਗੁਰੂ ਸਰਬਲੋਹ ਗ੍ਰੰਥ ਸਾਹਿਬ ਜੀ',
     titleEnglish: 'Sri Guru Sarabloh Granth Sahib Ji — Ang 1',
-    subtitle: 'Sri Guru Sarabloh Granth Sahib Ji · Ang 1 of 1040',
+    subtitle: 'Sri Guru Sarabloh Granth Sahib Ji · Section 1 of 2',
     granth: 'sarbloh' as const,
     ang: 1,
   };

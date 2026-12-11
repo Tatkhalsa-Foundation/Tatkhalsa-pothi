@@ -71,8 +71,8 @@ test('parseDirectAngQuery recognizes pure numbers and respectful Granth-prefixed
   assert.deepEqual(parseDirectAngQuery('ang 1429'), { ang: 1429 });
   assert.deepEqual(parseDirectAngQuery('sggsj 1'), { granth: 'sggs', ang: 1 });
   assert.deepEqual(parseDirectAngQuery('sgdgsj 15'), { granth: 'dasam', ang: 15 });
-  assert.deepEqual(parseDirectAngQuery('sgsgsj 112'), { granth: 'sarbloh', ang: 112 });
-  assert.deepEqual(parseDirectAngQuery('sarbloh 1040'), { granth: 'sarbloh', ang: 1040 });
+  assert.deepEqual(parseDirectAngQuery('sgsgsj 2'), { granth: 'sarbloh', ang: 2 });
+  assert.equal(parseDirectAngQuery('sarbloh 1040'), null);
   assert.equal(parseDirectAngQuery('9999'), null);
   assert.equal(parseDirectAngQuery('dasam 1500'), null);
 });
@@ -109,7 +109,7 @@ test('searchCorpus matches Gurmukhi first-letter, Roman first-letter, exact Gurm
 test('FULL_SEARCH_CORPUS indexes Shabads, Sundar Gutka Baanis, and Sampardai Ardaas with zero third-party copyright fields', () => {
   assert.ok(FULL_SEARCH_CORPUS.length > 50, `Expected > 50 entries, got ${FULL_SEARCH_CORPUS.length}`);
   assert.equal(FULL_CORPUS_STATS.totalShabads, FULL_SEARCH_CORPUS.length);
-  assert.ok(FULL_CORPUS_STATS.totalTuks > 150, `Expected > 150 tuks, got ${FULL_CORPUS_STATS.totalTuks}`);
+  assert.ok(FULL_CORPUS_STATS.totalTuks > 100, `Expected > 100 tuks, got ${FULL_CORPUS_STATS.totalTuks}`);
 
   // Verify zero legacy copyrighted properties exist on any Shabad or Tuk
   for (const shabad of FULL_SEARCH_CORPUS) {
@@ -130,9 +130,8 @@ test('FULL_SEARCH_CORPUS indexes Shabads, Sundar Gutka Baanis, and Sampardai Ard
   assert.ok(singleAkhar.length > 0);
   assert.equal(singleAkhar[0].matchType, 'first-letter-gurmukhi');
 
-  // Unpacked Sundar Gutka Baani indexed
-  const baaniResults = searchCorpus('ਤ੍ਵ ਪ੍ਰਸਾਦਿ ਸਵੱਯੇ', 'all', FULL_SEARCH_CORPUS);
-  assert.ok(baaniResults.some((r) => r.baaniId === 'tav-prasad-savaiye'));
+  // Bani entries are catalog-only; full text loads from SQLite
+  assert.ok(FULL_SEARCH_CORPUS.some((s) => s.baaniId === 'tav-prasad-savaiye'));
 
   // Isolated Sampardai Ardaas indexed
   const ardaasResults = searchCorpus('ਪ੍ਰਿਥਮ ਭਗੌਤੀ ਸਿਮਰਿ ਕੈ', 'all', FULL_SEARCH_CORPUS);

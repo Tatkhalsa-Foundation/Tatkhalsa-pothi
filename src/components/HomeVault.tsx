@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Archive,
   ArrowRight,
@@ -20,10 +20,7 @@ import {
 } from 'lucide-react';
 import heroParchmentImg from '../assets/images/hero_pothi_parchment.webp';
 import darbarFiligreeImg from '../assets/images/darbar_marble_filigree.webp';
-import {
-  GRANTH_CATALOG,
-  GURBANI_CORPUS,
-} from '../data/gurbaniCorpus';
+import { GRANTH_CATALOG } from '../data/gurbaniCorpus';
 import { SAMPARDAI_POTHIS } from '../data/sampardaiPothis';
 import type {
   AppRoute,
@@ -45,10 +42,10 @@ import {
   HAZUR_SAHIB_MUKHVAAK_URL,
   HAZUR_SAHIB_YOUTUBE_HANDLE,
   HAZUR_SAHIB_YOUTUBE_URL,
-  resolveDailyMukhvaak,
 } from '../utils/dailyMukhvaak';
 import { transliterateGurmukhi } from '../utils/gurbaniSearch';
 import { getOrderedNitnemForPothi, getPothiById } from '../utils/pothiState';
+import { pothiCorpusClient, type MukhvaakPayload } from '../utils/pothiCorpusClient';
 
 interface HomeVaultProps {
   activePothiId: string;
@@ -57,8 +54,7 @@ interface HomeVaultProps {
   settings: ReaderSettings;
   onChangeTheme: (theme: ThemeMode) => void;
   onNavigate: (route: AppRoute) => void;
-  onOpenShabad: (shabadId: string) => void;
-  onOpenAng: (granth: GranthId, ang: number) => void;
+  onOpenAng: (granth: GranthId, ang: number, highlightTukId?: string) => void;
   onOpenBaani: (baaniId: string, pothiId?: string) => void;
   onOpenArdaas: (pothiId: string) => void;
   onEnqueueShabad: (shabad: Shabad) => void;
@@ -85,7 +81,6 @@ export const HomeVault: React.FC<HomeVaultProps> = ({
   settings,
   onChangeTheme,
   onNavigate,
-  onOpenShabad,
   onOpenAng,
   onOpenBaani,
   onOpenArdaas,
@@ -111,21 +106,17 @@ export const HomeVault: React.FC<HomeVaultProps> = ({
   const todayDateKey = useMemo(() => getLocalDateKey(), []);
   const timeOfDayNitnem = useMemo(() => getTimeOfDayNitnem(), []);
 
-  const resolvedMukhvaak = useMemo(
-    () =>
-      resolveDailyMukhvaak(
-        mukhvaakGranth,
-        mukhvaakSession,
-        todayDateKey,
-        GURBANI_CORPUS,
-        mukhvaakGranth === 'sarbloh' ? sarblohDrawOffset : 0,
-      ),
-    [mukhvaakGranth, mukhvaakSession, todayDateKey, sarblohDrawOffset],
-  );
+  const [mukhvaakPayload, setMukhvaakPayload] = useState<MukhvaakPayload | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void pothiCorpusClient
+      .getMukhvaak(mukhvaakGranth, mukhvaakSession, todayDateKey, mukhvaakGranth === 'sarbloh' ? sarblohDrawOffset : 0)
+      .then((payload) => { if (!cancelled) setMukhvaakPayload(payload); });
+    return () => { cancelled = true; };
+  }, [mukhvaakGranth, mukhvaakSession, todayDateKey, sarblohDrawOffset]);
 
-  const mukhvaak = resolvedMukhvaak.shabad;
-  const mukhvaakGranthMeta = GRANTH_CATALOG[mukhvaak.granth];
-  const isMukhvaakQueued = queue.some((q) => q.sourceId === mukhvaak.id);
+  const mukhvaakGranthMeta = GRANTH_CATALOG[mukhvaakGranth];
+  const isMukhvaakQueued = queue.some((q) => q.sourceId === `mukhvaak-${mukhvaakGranth}-${todayDateKey}-${mukhvaakSession}`);
 
   const latestBaaniHistory = history.find((h) => h.kind === 'baani') ?? null;
   const latestHistory = history[0] ?? null;
@@ -137,13 +128,7 @@ export const HomeVault: React.FC<HomeVaultProps> = ({
       : 'font-gurmukhi-noto';
 
   // Choose two non-title Tuks for the compact Daily Mukhvaak preview
-  const previewTuks = useMemo(() => {
-    const contentTuks = mukhvaak.tuks.filter(
-      (t) => t.gurmukhi && !t.gurmukhi.trim().startsWith('ੴ'),
-    );
-    const source = contentTuks.length >= 2 ? contentTuks : mukhvaak.tuks;
-    return [source[0], source[Math.min(2, source.length - 1)] ?? source[1]].filter(Boolean);
-  }, [mukhvaak]);
+  const previewTuks = useMemo(() => (mukhvaakPayload?.tuks ?? []).slice(0, 4), [mukhvaakPayload]);
 
   return (
     <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 md:py-12 space-y-14">
@@ -307,7 +292,7 @@ export const HomeVault: React.FC<HomeVaultProps> = ({
                   Daily Mukhvaak · <span lang="pa" className="font-gurmukhi-noto normal-case">ਮੁੱਖਵਾਕ</span>
                 </h2>
                 <p className="text-[11px] text-[var(--ink-muted)] mt-0.5">
-                  {resolvedMukhvaak.sourceLabel}
+                  {mukhvaakPayload?.sourceLabel ?? 'Loading Mukhvaak from Pothi database…'}
                 </p>
               </div>
 
@@ -385,7 +370,7 @@ export const HomeVault: React.FC<HomeVaultProps> = ({
                   {mukhvaakGranthMeta.fullName}
                 </span>
                 <span className="font-mono-nums">
-                  {mukhvaakGranthMeta.unitLabel} {mukhvaak.ang} · {mukhvaak.raag}
+                  {mukhvaakPayload?.ang ? `${mukhvaakGranthMeta.unitLabel} ${mukhvaakPayload.ang}` : mukhvaakPayload?.sectionName ?? ''} · {todayDateKey}
                 </span>
               </div>
 
@@ -406,7 +391,7 @@ export const HomeVault: React.FC<HomeVaultProps> = ({
               </div>
 
               {/* Takhat Sachkhand Sri Hazur Sahib Outbound Links OR Sarabloh Draw Mukhvaak */}
-              {resolvedMukhvaak.isHazurSahibReference ? (
+              {mukhvaakGranth !== 'sarbloh' ? (
                 <div className="pt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
                   <a
                     href={HAZUR_SAHIB_MUKHVAAK_URL}
@@ -448,12 +433,12 @@ export const HomeVault: React.FC<HomeVaultProps> = ({
 
           <div className="pt-4 border-t pothi-divider flex flex-wrap items-center justify-between gap-3">
             <span className="text-xs text-[var(--ink-muted)]">
-              {mukhvaak.author}
+              {mukhvaakPayload?.author ?? ''}
             </span>
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => onEnqueueShabad(mukhvaak)}
+                onClick={() => mukhvaakPayload && onEnqueueShabad({ id: `mukhvaak-${mukhvaakGranth}-${todayDateKey}-${mukhvaakSession}`, granth: mukhvaakGranth, ang: mukhvaakPayload.ang ?? 0, titleGurmukhi: mukhvaakPayload.tuks[0]?.gurmukhi ?? 'ਮੁੱਖਵਾਕ', titleEnglish: `Daily Mukhvaak · ${todayDateKey}`, raag: mukhvaakPayload.sectionName, author: mukhvaakPayload.author, tuks: mukhvaakPayload.tuks })}
                 className="inline-flex items-center gap-1.5 rounded-lg border pothi-divider px-3 py-2 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] cursor-pointer min-h-[38px]"
               >
                 {isMukhvaakQueued ? (
@@ -470,7 +455,7 @@ export const HomeVault: React.FC<HomeVaultProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => onOpenShabad(mukhvaak.id)}
+                onClick={() => mukhvaakPayload?.ang ? onOpenAng(mukhvaakGranth, mukhvaakPayload.ang, mukhvaakPayload.tuks[0]?.id) : onNavigate('/reader')}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-navy)] px-3.5 py-2 text-xs font-medium text-white dark:text-[#0B1220] hover:bg-[var(--accent-navy-hover)] cursor-pointer min-h-[38px]"
               >
                 Read Full Shabad

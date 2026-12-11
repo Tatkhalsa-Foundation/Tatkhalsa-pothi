@@ -3,6 +3,8 @@ import { Footer } from './components/Footer';
 import { HomeVault } from './components/HomeVault';
 import { Navbar } from './components/Navbar';
 import { OfflineIndicator } from './components/PWAInstallButton';
+import { QueueDrawer } from './components/QueueDrawer';
+import { pothiCorpusClient } from './utils/pothiCorpusClient';
 import { GRANTH_CATALOG, GURBANI_CORPUS } from './data/gurbaniCorpus';
 import type {
   AppRoute,
@@ -43,9 +45,6 @@ const ScriptureReader = lazy(() =>
 );
 const PresenterMode = lazy(() =>
   import('./components/PresenterMode').then((m) => ({ default: m.PresenterMode })),
-);
-const QueueDrawer = lazy(() =>
-  import('./components/QueueDrawer').then((m) => ({ default: m.QueueDrawer })),
 );
 const SimranCounter = lazy(() =>
   import('./components/SimranCounter').then((m) => ({ default: m.SimranCounter })),
@@ -351,11 +350,11 @@ export const App: React.FC = () => {
   }, []);
 
   const handleOpenAng = useCallback(
-    (granth: GranthId, ang: number) => {
+    (granth: GranthId, ang: number, highlightTukId?: string) => {
       const meta = GRANTH_CATALOG[granth];
       const safeAng = Math.max(1, Math.min(meta.maxAng, Math.floor(ang)));
       setSehajProgress((prev) => updateGranthAng(prev, granth, safeAng));
-      setReaderTarget({ mode: 'ang', granth, ang: safeAng });
+      setReaderTarget({ mode: 'ang', granth, ang: safeAng, highlightTukId });
       setHistory((prev) =>
         recordHistoryEntry(prev, {
           id: `ang:${granth}:${safeAng}`,
@@ -487,18 +486,21 @@ export const App: React.FC = () => {
   const handleEnqueueBaani = useCallback(
     (baani: BaaniCollection, pothi: SampardaiPothi) => {
       const resolved = resolveBaaniForPothi(pothi.id, baani.id);
-      if (!resolved) return;
-      const item: QueueItem = {
-        id: `baani:${pothi.id}:${baani.id}`,
-        sourceType: 'baani',
-        sourceId: baani.id,
-        titleGurmukhi: baani.nameGurmukhi,
-        titleEnglish: `${baani.nameEnglish} (${pothi.name})`,
-        subtitle: `${pothi.name} · ${baani.timeOfDay}`,
-        granth: baani.granthSource,
-        tuks: resolved.tuks,
-      };
-      setQueue((prev) => enqueueQueueItem(prev, item));
+      if (!resolved || !baani.tkBaniId) return;
+      void pothiCorpusClient.getBani(baani.tkBaniId).then((payload) => {
+        if (!payload) return;
+        const item: QueueItem = {
+          id: `baani:${pothi.id}:${baani.id}`,
+          sourceType: 'baani',
+          sourceId: baani.id,
+          titleGurmukhi: baani.nameGurmukhi,
+          titleEnglish: `${baani.nameEnglish} (${pothi.name})`,
+          subtitle: `${pothi.name} · ${baani.timeOfDay}`,
+          granth: baani.granthSource,
+          tuks: [pothi.manglacharan, ...payload.tuks],
+        };
+        setQueue((prev) => enqueueQueueItem(prev, item));
+      });
     },
     [],
   );
@@ -547,7 +549,6 @@ export const App: React.FC = () => {
             onExit={() => navigate('/reader')}
           />
         </Suspense>
-        <OfflineIndicator />
       </>
     );
   }
@@ -570,7 +571,6 @@ export const App: React.FC = () => {
             settings={settings}
             onChangeTheme={handleChangeTheme}
             onNavigate={navigate}
-            onOpenShabad={handleOpenShabad}
             onOpenAng={handleOpenAng}
             onOpenBaani={handleOpenBaani}
             onOpenArdaas={handleOpenArdaas}
@@ -645,7 +645,6 @@ export const App: React.FC = () => {
       <Footer onNavigate={navigate} />
 
       {queueOpen && (
-        <Suspense fallback={null}>
           <QueueDrawer
             open={queueOpen}
             onClose={() => setQueueOpen(false)}
@@ -659,7 +658,6 @@ export const App: React.FC = () => {
               navigate('/pothi-present');
             }}
           />
-        </Suspense>
       )}
 
       <OfflineIndicator />

@@ -10,7 +10,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import { FULL_CORPUS_STATS, FULL_SEARCH_CORPUS } from '../data/fullSearchCorpus';
+import { BANI_CATALOG } from '../data/baniCatalog';
 import { GRANTH_CATALOG, GRANTH_LIST } from '../data/gurbaniCorpus';
 import type {
   BookmarkItem,
@@ -21,11 +21,11 @@ import type {
   Shabad,
 } from '../types/pothi';
 import { transliterateGurmukhi, type DirectAngTarget } from '../utils/gurbaniSearch';
-import { GurbaniSearchClient } from '../utils/searchWorkerClient';
+import { pothiCorpusClient } from '../utils/pothiCorpusClient';
 
 interface GurbaniSearcherProps {
   onOpenShabad: (shabadId: string, highlightTukId?: string) => void;
-  onOpenAng: (granth: GranthId, ang: number) => void;
+  onOpenAng: (granth: GranthId, ang: number, highlightTukId?: string) => void;
   onOpenBaani: (baaniId: string) => void;
   onOpenArdaas: (pothiId: string) => void;
   onEnqueueShabad: (shabad: Shabad) => void;
@@ -77,7 +77,6 @@ export const GurbaniSearcher: React.FC<GurbaniSearcherProps> = ({
   bookmarks,
   queue,
 }) => {
-  const workerClientRef = useRef<GurbaniSearchClient | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const [query, setQuery] = useState('');
@@ -95,15 +94,6 @@ export const GurbaniSearcher: React.FC<GurbaniSearcherProps> = ({
   const [jumpError, setJumpError] = useState<string | null>(null);
 
   useEffect(() => {
-    const client = new GurbaniSearchClient();
-    workerClientRef.current = client;
-    return () => {
-      client.dispose();
-      workerClientRef.current = null;
-    };
-  }, []);
-
-  useEffect(() => {
     const trimmed = query.trim();
     if (!trimmed) {
       setResults([]);
@@ -115,26 +105,26 @@ export const GurbaniSearcher: React.FC<GurbaniSearcherProps> = ({
 
     let cancelled = false;
     setIsSearching(true);
-    const client = workerClientRef.current;
-    if (!client) return;
-
-    client.search(trimmed, granthFilter).then((outcome) => {
+    const timer = setTimeout(() => {
+    pothiCorpusClient.search(trimmed, granthFilter).then((outcome) => {
       if (cancelled) return;
       setResults(outcome.results);
       setDirectAng(outcome.directAng);
       setElapsedMs(outcome.elapsedMs);
       setIsSearching(false);
     });
-
+    }, 250);
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, [query, granthFilter]);
 
-  const shabadMap = useMemo(
-    () => new Map(FULL_SEARCH_CORPUS.map((s) => [s.id, s])),
-    [],
-  );
+  const browseEntries = useMemo<Shabad[]>(() => BANI_CATALOG.map((b) => ({
+    id: `baani:${b.slug}`, granth: b.granthSource, ang: 0,
+    titleGurmukhi: b.nameGurmukhi, titleEnglish: b.nameEnglish,
+    raag: b.timeOfDay, author: `${b.lineCount} lines`, tuks: [], baaniId: b.slug,
+  })), []);
 
   const queuedIds = useMemo(
     () => new Set(queue.map((q) => q.sourceId)),
@@ -199,20 +189,17 @@ export const GurbaniSearcher: React.FC<GurbaniSearcherProps> = ({
   };
 
   const filteredBrowseCorpus = useMemo(() => {
-    return FULL_SEARCH_CORPUS.filter((s) => {
+    return browseEntries.filter((s) => {
       if (granthFilter !== 'all' && s.granth !== granthFilter) return false;
       if (savedOnly && !bookmarkedIds.has(getBookmarkKeyForShabad(s))) return false;
       return true;
     });
-  }, [granthFilter, savedOnly, bookmarkedIds]);
+  }, [browseEntries, granthFilter, savedOnly, bookmarkedIds]);
 
   const filteredResults = useMemo(() => {
     if (!savedOnly) return results;
-    return results.filter((res) => {
-      const shabad = shabadMap.get(res.shabadId);
-      return shabad ? bookmarkedIds.has(getBookmarkKeyForShabad(shabad)) : false;
-    });
-  }, [results, savedOnly, shabadMap, bookmarkedIds]);
+    return results.filter((res) => bookmarkedIds.has(`ang:${res.granth}:${res.ang}`));
+  }, [results, savedOnly, bookmarkedIds]);
 
   const handleDirectJump = (e: React.FormEvent) => {
     e.preventDefault();
@@ -245,7 +232,7 @@ export const GurbaniSearcher: React.FC<GurbaniSearcherProps> = ({
             Gurbani Searcher
           </h1>
           <p className="text-sm text-[var(--ink-secondary)]">
-            Instant client-side Web Worker search across {FULL_CORPUS_STATS.totalShabads} Shabads, Nitnem Baanis &amp; Sampardai Ardaas ({FULL_CORPUS_STATS.totalTuks} indexed Unicode Gurmukhi Tuks) — First-letter Gurmukhi, Roman first-letter, exact Gurmukhi, phonetic search, and direct Ang jump.
+            Search the full Pothi database — 141,264 Unicode Gurmukhi lines across all Granths — First-letter Gurmukhi, Roman first-letter, exact Gurmukhi, phonetic search, and direct Ang jump.
           </p>
         </div>
 
@@ -289,7 +276,7 @@ export const GurbaniSearcher: React.FC<GurbaniSearcherProps> = ({
                 setJumpError(null);
               }}
               placeholder={`${GRANTH_CATALOG[jumpGranth].unitLabel} 1–${GRANTH_CATALOG[jumpGranth].maxAng}`}
-              className="w-24 rounded-lg border pothi-divider bg-[var(--surface-canvas)] px-2.5 py-2 text-xs font-mono-nums text-[var(--ink-primary)] min-h-[40px]"
+              className="w-40 rounded-lg border pothi-divider bg-[var(--surface-canvas)] px-2.5 py-2 text-xs font-mono-nums text-[var(--ink-primary)] min-h-[40px]"
             />
 
             <button
@@ -322,7 +309,7 @@ export const GurbaniSearcher: React.FC<GurbaniSearcherProps> = ({
           <input
             ref={inputRef}
             id="gurbani-search-input"
-            type="search"
+            type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Type Gurmukhi first-letters (ਗਪਭਵ), exact Gurmukhi, Roman initials (snkp), phonetic (sat naam), or Ang (611)..."
@@ -424,7 +411,7 @@ export const GurbaniSearcher: React.FC<GurbaniSearcherProps> = ({
                   : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
               }`}
             >
-              All Sources ({FULL_CORPUS_STATS.totalShabads})
+              All Sources
             </button>
             {GRANTH_LIST.map((g) => {
               const active = granthFilter === g.id;
@@ -440,7 +427,7 @@ export const GurbaniSearcher: React.FC<GurbaniSearcherProps> = ({
                       : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                   }`}
                 >
-                  {g.shortName} ({FULL_CORPUS_STATS.byGranth[g.id]})
+                  {g.shortName}
                 </button>
               );
             })}
@@ -497,10 +484,10 @@ export const GurbaniSearcher: React.FC<GurbaniSearcherProps> = ({
               <h2 className="font-display text-xl font-semibold text-[var(--ink-primary)]">
                 {savedOnly
                   ? 'Saved / Bookmarked Shabads & Baanis'
-                  : 'Indexed Shabads, Nitnem Baanis & Sampardai Ardaas'}
+                  : '29 Banis — full text from Pothi database'}
               </h2>
               <span className="text-xs text-[var(--ink-muted)] font-mono-nums">
-                {filteredBrowseCorpus.length} indexed entries · {FULL_CORPUS_STATS.totalTuks} Tuks
+                {filteredBrowseCorpus.length} Banis · 141,264 lines in full database
               </span>
             </div>
 
@@ -519,7 +506,7 @@ export const GurbaniSearcher: React.FC<GurbaniSearcherProps> = ({
                   const isQueued = queuedIds.has(shabad.id);
                   const isSaved = bookmarkedIds.has(getBookmarkKeyForShabad(shabad));
                   const meta = GRANTH_CATALOG[shabad.granth];
-                  const openingGurmukhi = shabad.tuks[0]?.gurmukhi ?? '';
+                  const openingGurmukhi = shabad.titleGurmukhi;
                   return (
                     <div
                       key={shabad.id}
@@ -614,7 +601,7 @@ export const GurbaniSearcher: React.FC<GurbaniSearcherProps> = ({
               <span>
                 {isSearching
                   ? 'Searching full Gurbani corpus...'
-                  : `${filteredResults.length} matching ${filteredResults.length === 1 ? 'Tuk' : 'Tuks'} found across ${FULL_CORPUS_STATS.totalShabads} Shabads & Baanis`}
+                  : `${filteredResults.length} matching ${filteredResults.length === 1 ? 'Tuk' : 'Tuks'} found in full database (141,264 lines)`}
                 {granthFilter !== 'all' ? ` in ${GRANTH_CATALOG[granthFilter].shortName}` : ''}
               </span>
               {elapsedMs !== null && !isSearching && (
@@ -634,23 +621,22 @@ export const GurbaniSearcher: React.FC<GurbaniSearcherProps> = ({
             ) : (
               <div className="divide-y pothi-divider rounded-2xl border pothi-divider pothi-surface">
                 {filteredResults.map((res) => {
-                  const shabad = shabadMap.get(res.shabadId);
-                  const isQueued = queuedIds.has(res.shabadId);
-                  const isSaved = shabad
-                    ? bookmarkedIds.has(getBookmarkKeyForShabad(shabad))
-                    : false;
+                  const isQueued = queuedIds.has(`ang-${res.granth}-${res.ang}`);
+                  const isSaved = bookmarkedIds.has(`ang:${res.granth}:${res.ang}`);
                   const meta = GRANTH_CATALOG[res.granth];
 
                   const handleOpen = () => {
-                    if (shabad) {
-                      openCorpusEntry(shabad, res.tukId);
-                    } else if (res.baaniId) {
-                      onOpenBaani(res.baaniId);
-                    } else if (res.pothiId) {
-                      onOpenArdaas(res.pothiId);
-                    } else {
-                      onOpenShabad(res.shabadId, res.tukId);
-                    }
+                    if (res.ang > 0) onOpenAng(res.granth, res.ang, res.tukId);
+                    else onOpenShabad(res.shabadId, res.tukId);
+                  };
+                  const handleQueue = () => {
+                    void pothiCorpusClient.getAng(res.granth, Math.max(1, res.ang)).then((payload) => {
+                      onEnqueueShabad({
+                        id: `ang-${res.granth}-${res.ang}`, granth: res.granth, ang: res.ang,
+                        titleGurmukhi: payload.headingGurmukhi, titleEnglish: payload.headingEnglish,
+                        raag: payload.raag, author: payload.author, tuks: payload.tuks,
+                      });
+                    });
                   };
 
                   return (
@@ -704,10 +690,10 @@ export const GurbaniSearcher: React.FC<GurbaniSearcherProps> = ({
                           Open Shabad
                         </button>
                         <div className="flex items-center gap-1.5">
-                          {shabad && (
+                          {(
                             <button
                               type="button"
-                              onClick={() => onToggleBookmark(makeBookmarkPayload(shabad))}
+                              onClick={() => onToggleBookmark({ id: `ang:${res.granth}:${res.ang}`, kind: 'ang', titleGurmukhi: res.matchedTuk.gurmukhi, titleEnglish: res.titleEnglish, subtitle: `${meta.shortName} · ${meta.unitLabel} ${res.ang}`, granth: res.granth, ang: res.ang })}
                               aria-pressed={isSaved}
                               aria-label={isSaved ? 'Remove bookmark' : 'Bookmark Shabad'}
                               className={`inline-flex h-[36px] w-[36px] items-center justify-center rounded-lg border cursor-pointer ${
@@ -719,11 +705,11 @@ export const GurbaniSearcher: React.FC<GurbaniSearcherProps> = ({
                               <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
                           )}
-                          {shabad && (
+                          {(
                             <button
                               type="button"
-                              onClick={() => onEnqueueShabad(shabad)}
-                              aria-label={`Add ${shabad.titleEnglish} to queue`}
+                              onClick={handleQueue}
+                              aria-label="Add to queue"
                               className="inline-flex items-center gap-1.5 rounded-lg border pothi-divider px-2.5 py-2 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--accent-gold)] hover:text-[var(--ink-primary)] cursor-pointer min-h-[36px] whitespace-nowrap"
                             >
                               {isQueued ? (

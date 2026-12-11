@@ -1,75 +1,53 @@
-import { FULL_SEARCH_CORPUS } from '../data/fullSearchCorpus';
 import { GRANTH_CATALOG, getRaagForSggsAng } from '../data/gurbaniCorpus';
-import type { GranthId } from '../types/pothi';
+import type { GranthId, MukhvaakGranthTab, MukhvaakSession, SearchResult } from '../types/pothi';
+import type { DirectAngTarget } from './gurbaniSearch';
 import type {
   AngPayload,
+  BaniPayload,
+  MukhvaakPayload,
   PothiWorkerRequest,
   PothiWorkerResponse,
 } from '../workers/pothiSqlite.worker';
 
-export type { AngPayload };
+export type { AngPayload, BaniPayload, MukhvaakPayload };
 
-const GRANTH_SHABADS = FULL_SEARCH_CORPUS.filter((s) => !s.baaniId && !s.pothiId);
+export interface WorkerSearchOutcome {
+  results: SearchResult[];
+  directAng: DirectAngTarget | null;
+  elapsedMs: number;
+  usedWorker: boolean;
+  indexedShabads: number;
+  indexedTuks: number;
+}
 
-function fallbackGetAng(granth: GranthId, requestedAng: number): AngPayload {
+function emptyAng(granth: GranthId, requestedAng: number): AngPayload {
   const meta = GRANTH_CATALOG[granth];
-  const ang = Math.max(1, Math.min(meta.maxAng, Math.floor(requestedAng)));
-  const matches = GRANTH_SHABADS.filter((s) => s.granth === granth && s.ang === ang);
-
-  if (matches.length > 0) {
-    const first = matches[0];
-    return {
-      granth,
-      ang,
-      maxAng: meta.maxAng,
-      unitLabel: meta.unitLabel,
-      headingGurmukhi: first.titleGurmukhi,
-      headingEnglish: `${meta.shortName} — ${meta.unitLabel} ${ang}`,
-      raag: first.raag,
-      author: first.author,
-      tuks: matches.flatMap((s) => s.tuks),
-      source: 'bundled',
-    };
-  }
-
+  const ang = Math.max(1, Math.min(meta.maxAng, Math.floor(requestedAng) || 1));
   const sggsSection = granth === 'sggs' ? getRaagForSggsAng(ang) : null;
   return {
-    granth,
-    ang,
-    maxAng: meta.maxAng,
-    unitLabel: meta.unitLabel,
+    granth, ang, maxAng: meta.maxAng, unitLabel: meta.unitLabel,
     headingGurmukhi: sggsSection ? sggsSection.gurmukhi : meta.gurmukhiName,
     headingEnglish: `${meta.shortName} — ${meta.unitLabel} ${ang}`,
     raag: sggsSection ? sggsSection.raag : meta.shortName,
-    author: meta.fullName,
-    tuks: [],
-    source: 'bundled',
+    author: meta.fullName, tuks: [], source: 'bundled',
   };
 }
 
 class PothiCorpusClient {
   private worker: Worker | null = null;
   private nextRequestId = 1;
-  private pending = new Map<
-    number,
-    { resolve: (value: PothiWorkerResponse) => void; fallback: () => PothiWorkerResponse }
-  >();
+  private pending = new Map<number, { resolve: (v: PothiWorkerResponse) => void; fallback: () => PothiWorkerResponse }>();
 
   private ensureWorker(): Worker | null {
     if (this.worker) return this.worker;
     if (typeof window === 'undefined' || typeof Worker === 'undefined') return null;
-
     try {
-      const worker = new Worker(
-        new URL('../workers/pothiSqlite.worker.ts', import.meta.url),
-        { type: 'module' },
-      );
+      const worker = new Worker(new URL('../workers/pothiSqlite.worker.ts', import.meta.url), { type: 'module' });
       worker.onmessage = (event: MessageEvent<PothiWorkerResponse>) => {
-        const res = event.data;
-        const entry = this.pending.get(res.requestId);
+        const entry = this.pending.get(event.data.requestId);
         if (entry) {
-          this.pending.delete(res.requestId);
-          entry.resolve(res);
+          this.pending.delete(event.data.requestId);
+          entry.resolve(event.data);
         }
       };
       worker.onerror = () => {
@@ -86,69 +64,54 @@ class PothiCorpusClient {
     }
   }
 
-  public getAng(granth: GranthId, ang: number): Promise<AngPayload> {
+  private request(req: { type: PothiWorkerRequest['type'] } & Record<string, unknown>, fallback: (requestId: number) => PothiWorkerResponse): Promise<PothiWorkerResponse> {
     const worker = this.ensureWorker();
-    if (!worker) {
-      return Promise.resolve(fallbackGetAng(granth, ang));
-    }
     const requestId = this.nextRequestId++;
+    if (!worker) return Promise.resolve(fallback(requestId));
     return new Promise((resolve) => {
-      this.pending.set(requestId, {
-        resolve: (res) => {
-          if (res.type === 'getAng') resolve(res.payload);
-          else resolve(fallbackGetAng(granth, ang));
-        },
-        fallback: () => ({
-          type: 'getAng',
-          requestId,
-          payload: fallbackGetAng(granth, ang),
-        }),
-      });
-      const req: PothiWorkerRequest = { type: 'getAng', requestId, granth, ang };
-      worker.postMessage(req);
+      this.pending.set(requestId, { resolve, fallback: () => fallback(requestId) });
+      worker.postMessage({ ...req, requestId } as PothiWorkerRequest);
     });
   }
 
-  /**
-   * Lazily fetches public-domain Teeka / Arth from /data/tatkhalsa_pothi_teeka_pd.sqlite
-   * ONLY when the user toggles Teeka/Arth ON inside /reader.
-   */
-  public getLazyTeeka(
-    tukIds: string[],
-    gurmukhiLines: string[],
-  ): Promise<{ teekaByTukId: Record<string, string>; teekaAvailable: boolean }> {
-    const worker = this.ensureWorker();
-    if (!worker || tukIds.length === 0) {
-      return Promise.resolve({ teekaByTukId: {}, teekaAvailable: false });
+  public async getAng(granth: GranthId, ang: number): Promise<AngPayload> {
+    const res = await this.request({ type: 'getAng', granth, ang },
+      (requestId) => ({ type: 'getAng', requestId, payload: emptyAng(granth, ang) }));
+    return res.type === 'getAng' ? res.payload : emptyAng(granth, ang);
+  }
+
+  public async getBani(tkBaniId: number): Promise<BaniPayload | null> {
+    const res = await this.request({ type: 'getBani', tkBaniId },
+      (requestId) => ({ type: 'getBani', requestId, payload: null }));
+    return res.type === 'getBani' ? res.payload : null;
+  }
+
+  /** Lazily fetches PD Teeka from the teeka SQLite ONLY when Teeka is toggled ON. */
+  public async getLazyTeeka(tukIds: string[]): Promise<{ teekaByTukId: Record<string, string>; teekaAvailable: boolean }> {
+    if (!tukIds.length) return { teekaByTukId: {}, teekaAvailable: false };
+    const res = await this.request({ type: 'getTeeka', tukIds },
+      (requestId) => ({ type: 'getTeeka', requestId, teekaByTukId: {}, teekaAvailable: false }));
+    return res.type === 'getTeeka'
+      ? { teekaByTukId: res.teekaByTukId, teekaAvailable: res.teekaAvailable }
+      : { teekaByTukId: {}, teekaAvailable: false };
+  }
+
+  public async search(query: string, granthFilter: GranthId | 'all'): Promise<WorkerSearchOutcome> {
+    const res = await this.request({ type: 'search', query, granthFilter },
+      (requestId) => ({ type: 'search', requestId, results: [], directAng: null, elapsedMs: 0, indexedShabads: 0, indexedTuks: 0, corpusSource: 'bundled' as const }));
+    if (res.type !== 'search') {
+      return { results: [], directAng: null, elapsedMs: 0, usedWorker: false, indexedShabads: 0, indexedTuks: 0 };
     }
-    const requestId = this.nextRequestId++;
-    return new Promise((resolve) => {
-      this.pending.set(requestId, {
-        resolve: (res) => {
-          if (res.type === 'getTeeka') {
-            resolve({
-              teekaByTukId: res.teekaByTukId,
-              teekaAvailable: res.teekaAvailable,
-            });
-          } else {
-            resolve({ teekaByTukId: {}, teekaAvailable: false });
-          }
-        },
-        fallback: () => ({
-          type: 'getTeeka',
-          requestId,
-          teekaByTukId: {},
-          teekaAvailable: false,
-        }),
-      });
-      const req: PothiWorkerRequest = {
-        type: 'getTeeka',
-        requestId,
-        tukIds,
-        gurmukhiLines,
-      };
-      worker.postMessage(req);
-    });
+    return {
+      results: res.results, directAng: res.directAng, elapsedMs: res.elapsedMs,
+      usedWorker: true, indexedShabads: res.indexedShabads, indexedTuks: res.indexedTuks,
+    };
+  }
+
+  public async getMukhvaak(granth: MukhvaakGranthTab, session: MukhvaakSession, dateKey: string, drawOffset = 0): Promise<MukhvaakPayload | null> {
+    const res = await this.request({ type: 'getMukhvaak', granth, session, dateKey, drawOffset },
+      (requestId) => ({ type: 'getMukhvaak', requestId, payload: null }));
+    return res.type === 'getMukhvaak' ? res.payload : null;
   }
 }
 
