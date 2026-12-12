@@ -11,7 +11,6 @@ import {
 import { GRANTH_CATALOG } from '../data/gurbaniCorpus';
 import { SAMPARDAI_POTHIS } from '../data/sampardaiPothis';
 import type { BaaniCollection, QueueItem, SampardaiPothi } from '../types/pothi';
-import { transliterateGurmukhi } from '../utils/gurbaniSearch';
 import {
   getAdditionalCollections,
   getOrderedNitnemForPothi,
@@ -273,15 +272,10 @@ export const SundarGutka: React.FC<SundarGutkaProps> = ({
           </button>
         </div>
 
-        <div className="rounded-xl border pothi-divider bg-[var(--surface-subtle)] p-4 space-y-2">
+        <div className="rounded-xl border pothi-divider bg-[var(--surface-subtle)] p-4">
           <p lang="pa" className="font-gurmukhi-noto text-lg leading-relaxed text-[var(--ink-primary)]">
             {ardaasPreviewGurmukhi}
           </p>
-          {ardaasPreviewGurmukhi && (
-            <p className="text-xs leading-relaxed text-[var(--accent-gold)]">
-              {transliterateGurmukhi(ardaasPreviewGurmukhi)}
-            </p>
-          )}
         </div>
       </section>
 

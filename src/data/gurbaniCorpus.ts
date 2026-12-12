@@ -394,6 +394,34 @@ export const GURBANI_CORPUS: Shabad[] = [
     ],
   },
   {
+    id: 'sggs-1430-raag-mala',
+    granth: 'sggs',
+    ang: 1430,
+    titleGurmukhi: 'ਰਾਗ ਮਾਲਾ ॥ ਰਾਗ ਏਕ ਸੰਗਿ ਪੰਚ ਬਰੰਗਨ',
+    titleEnglish: 'Raag Mala — Closing Ang 1430 of Sri Guru Granth Sahib Ji',
+    raag: 'Raag Mala (Ang 1430)',
+    author: 'Sri Guru Granth Sahib Ji',
+    section: 'Raag Mala (Ang 1430)',
+    tuks: [
+      {
+        id: 'sggs-1430-1',
+        gurmukhi: 'ਰਾਗ ਮਾਲਾ ॥',
+      },
+      {
+        id: 'sggs-1430-2',
+        gurmukhi: 'ਰਾਗ ਏਕ ਸੰਗਿ ਪੰਚ ਬਰੰਗਨ ॥ ਸੰਗਿ ਅਲਾਪਹਿ ਆਠਉ ਨੰਦਨ ॥',
+      },
+      {
+        id: 'sggs-1430-3',
+        gurmukhi: 'ਪ੍ਰਥਮ ਰਾਗ ਭੈਰਉ ਵੈ ਕਰਹੀ ॥ ਪੰਚ ਰਾਗਨੀ ਸੰਗਿ ਉਚਰਹੀ ॥',
+      },
+      {
+        id: 'sggs-1430-4',
+        gurmukhi: 'ਖਸਟਮ ਰਾਗ ਉਚਾਰੇ ਗਾਵਹਿ ॥ ਸੰਗਿ ਰਾਗਨੀ ਤੀਸ ਕਹਾਵਹਿ ॥੧॥',
+      },
+    ],
+  },
+  {
     id: 'dasam-1-jaap',
     granth: 'dasam',
     ang: 1,
@@ -566,7 +594,7 @@ export const GURBANI_CORPUS: Shabad[] = [
     granth: 'sarbloh',
     ang: 495,
     titleGurmukhi: 'ਆਰਤੀ ਸ੍ਰੀ ਸਰਬਲੋਹ — ਯਾ ਤੇ ਪ੍ਰਸੰਨ ਭਏ',
-    titleEnglish: 'Aarti & Prayer from Sri Sri Guru Sarabloh Granth Sahib Ji',
+    titleEnglish: 'Aarti & Prayer from Sri Guru Sarabloh Granth Sahib Ji',
     raag: 'Aarti / Mangal',
     author: 'Sri Guru Gobind Singh Ji',
     section: 'Sarbloh Aarti',

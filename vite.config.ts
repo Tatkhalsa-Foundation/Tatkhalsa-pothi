@@ -165,10 +165,12 @@ export default defineConfig({
             }
           }
           if (
-            id.includes('/src/data/gurbaniCorpus') ||
             id.includes('/src/data/sampardaiPothis') ||
             id.includes('/src/data/nitnemBaanis')
           ) {
+            return 'corpus-gutka';
+          }
+          if (id.includes('/src/data/gurbaniCorpus')) {
             return 'corpus-gurbani';
           }
           return undefined;

@@ -154,3 +154,42 @@ test('Bookmarks and Reading History helpers toggle, deduplicate, and bound histo
   assert.equal(history[0].id, 'ang:dasam:1');
   assert.equal(history[1].id, 'ang:sggs:1');
 });
+
+test('sanitizeReaderSettings strips legacy fonts and sanitizeSehajProgress defaults Sarabloh to Ang 1', async () => {
+  const { sanitizeReaderSettings, sanitizeSehajProgress } = await import('./pothiCoreState');
+  const { GURBANI_CORPUS } = await import('../data/gurbaniCorpus');
+  const { HOME_NITNEM_META, HOME_SAMPARDAI_POTHIS } = await import('../data/homeMeta');
+
+  const legacySettings = sanitizeReaderSettings({
+    fontFamily: 'Puratan Hastlikhat' as unknown as 'Noto Sans Gurmukhi',
+    fontSize: 99,
+  });
+  assert.equal(legacySettings.fontFamily, 'Noto Sans Gurmukhi');
+  assert.equal(legacySettings.fontSize, 48);
+
+  const serifSettings = sanitizeReaderSettings({ fontFamily: 'Noto Serif Gurmukhi' });
+  assert.equal(serifSettings.fontFamily, 'Noto Serif Gurmukhi');
+
+  const defaultProgress = sanitizeSehajProgress({});
+  assert.equal(defaultProgress.sggs, 1);
+  assert.equal(defaultProgress.dasam, 1);
+  assert.equal(defaultProgress.sarbloh, 1);
+
+  assert.ok(
+    GURBANI_CORPUS.some((s) => s.granth === 'sggs' && s.ang === 1430),
+    'SGGSJ Ang 1430 must exist in corpus',
+  );
+  assert.ok(
+    GURBANI_CORPUS.some((s) => s.granth === 'sarbloh' && s.ang === 1),
+    'Sarabloh Ang 1 must exist in corpus',
+  );
+
+  assert.equal(HOME_SAMPARDAI_POTHIS.length, 15);
+  assert.deepEqual(
+    HOME_SAMPARDAI_POTHIS.map((p) => p.id),
+    SAMPARDAI_POTHIS.map((p) => p.id),
+  );
+  assert.equal(HOME_NITNEM_META.length, 9);
+  assert.equal(HOME_NITNEM_META[0].nameEnglish, 'Japneesan');
+});
+
