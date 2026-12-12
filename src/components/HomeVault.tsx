@@ -275,7 +275,7 @@ export const HomeVault: React.FC<HomeVaultProps> = ({
                     </p>
                     <p
                       lang="pa"
-                      className={`${gurmukhiFontClass} text-base font-medium text-[var(--ink-primary)] truncate`}
+                      className={`${gurmukhiFontClass} text-base font-medium leading-snug break-words text-[var(--ink-primary)]`}
                     >
                       {baani.nameGurmukhi}{' '}
                       <span className="font-sans text-xs font-normal text-[var(--ink-secondary)]">
@@ -535,11 +535,11 @@ export const HomeVault: React.FC<HomeVaultProps> = ({
               return (
                 <div
                   key={gId}
-                  className="flex items-center justify-between gap-3 rounded-xl border pothi-divider bg-[var(--surface-subtle)]/60 px-3.5 py-2.5"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 rounded-xl border pothi-divider bg-[var(--surface-subtle)]/60 px-3.5 py-3"
                 >
                   <div className="min-w-0 flex-1 space-y-1.5">
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="font-medium text-[var(--ink-primary)] truncate">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-xs">
+                      <span className="font-medium text-[var(--ink-primary)] leading-snug">
                         {meta.shortName}
                       </span>
                       <span className="font-mono-nums text-[var(--ink-muted)] whitespace-nowrap">
@@ -556,7 +556,7 @@ export const HomeVault: React.FC<HomeVaultProps> = ({
                   <button
                     type="button"
                     onClick={() => onOpenAng(gId, currentAng)}
-                    className="rounded-lg border pothi-divider bg-[var(--surface-card)] px-3 py-1.5 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--accent-gold)] cursor-pointer whitespace-nowrap min-h-[34px]"
+                    className="self-start sm:self-auto rounded-lg border pothi-divider bg-[var(--surface-card)] px-3 py-1.5 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--accent-gold)] cursor-pointer whitespace-nowrap min-h-[36px]"
                   >
                     Continue
                   </button>

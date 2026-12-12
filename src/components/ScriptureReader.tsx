@@ -7,20 +7,28 @@ import React, {
   useState,
 } from 'react';
 import {
-  ArrowLeft,
-  ArrowRight,
+  AlignCenter,
+  AlignLeft,
+  ArrowUp,
   Bookmark,
   BookMarked,
   BookOpenText,
   Check,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   Compass,
   Flame,
   Layers,
+  Maximize2,
+  Minimize2,
   MonitorPlay,
   Moon,
+  MoreHorizontal,
+  Music2,
+  Search,
+  Settings2,
   ShieldAlert,
-  SlidersHorizontal,
   Sun,
   Trophy,
   X,
@@ -32,6 +40,7 @@ import {
   getRaagForSggsAng,
 } from '../data/gurbaniCorpus';
 import type {
+  AppRoute,
   BookmarkItem,
   GranthId,
   GurmukhiFont,
@@ -49,7 +58,12 @@ import {
   type AngPayload,
   pothiCorpusClient,
 } from '../utils/pothiCorpusClient';
-import { DEFAULT_SEHAJ_STATS, getBaniSequenceForPothi, getPothiById, resolveBaaniForPothi } from '../utils/pothiState';
+import {
+  DEFAULT_SEHAJ_STATS,
+  getBaniSequenceForPothi,
+  getPothiById,
+  resolveBaaniForPothi,
+} from '../utils/pothiState';
 import { SanthyaAudioBar } from './SanthyaAudioBar';
 import { TukLine } from './TukLine';
 
@@ -68,6 +82,9 @@ interface ScriptureReaderProps {
   bookmarks: BookmarkItem[];
   onToggleBookmark: (candidate: Omit<BookmarkItem, 'savedAt'>) => void;
   onOpenBookmark: (bookmark: BookmarkItem) => void;
+  onBack?: () => void;
+  onNavigate?: (route: AppRoute) => void;
+  onOpenQueue?: () => void;
 }
 
 const GRANTH_SHABADS = FULL_SEARCH_CORPUS.filter(
@@ -78,8 +95,8 @@ const COMPACT_GRANTH_LABEL: Record<GranthId, string> = {
   sggs: 'SGGSJ',
   dasam: 'SGDGSJ',
   sarbloh: 'SGSGSJ',
-  bgv: 'Bhai Gurdas Ji',
-  bnl: 'Bhai Nand Lal Ji',
+  bgv: 'BGV',
+  bnl: 'BNL',
 };
 
 const MAX_WINDOW_ANGS = 9;
@@ -120,6 +137,39 @@ function buildBundledAngPayload(granth: GranthId, requestedAng: number): AngPayl
   };
 }
 
+/**
+ * 100% original geometric Tatkhalsa Foundation Marigold Gold ornamental arch header.
+ */
+const PothiOrnament: React.FC = () => (
+  <div className="flex items-center justify-center py-2 text-[#D4AF37]" aria-hidden="true">
+    <svg
+      width="220"
+      height="26"
+      viewBox="0 0 220 26"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className="w-48 sm:w-56 h-auto opacity-90"
+    >
+      <path
+        d="M8 16H74C82 16 88 12 94 7C100 2 106 1.5 110 1.5C114 1.5 120 2 126 7C132 12 138 16 146 16H212"
+        stroke="currentColor"
+        strokeWidth="1.15"
+        strokeLinecap="round"
+      />
+      <path
+        d="M36 20H88C96 20 103 17 110 11C117 17 124 20 132 20H184"
+        stroke="currentColor"
+        strokeWidth="0.85"
+        strokeOpacity="0.65"
+        strokeLinecap="round"
+      />
+      <circle cx="110" cy="6.5" r="2.2" fill="currentColor" />
+      <circle cx="74" cy="16" r="1.4" fill="currentColor" fillOpacity="0.8" />
+      <circle cx="146" cy="16" r="1.4" fill="currentColor" fillOpacity="0.8" />
+    </svg>
+  </div>
+);
+
 export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
   target,
   onChangeTarget,
@@ -135,11 +185,16 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
   bookmarks,
   onToggleBookmark,
   onOpenBookmark,
+  onBack,
+  onNavigate,
+  onOpenQueue,
 }) => {
-  // Mobile: controls collapsed by default so Gurbani is immediately visible.
-  const [showControls, setShowControls] = useState(() => typeof window === 'undefined' || window.innerWidth >= 768);
-  const [showBookmarksPanel, setShowBookmarksPanel] = useState(false);
+  const [showDisplaySheet, setShowDisplaySheet] = useState(false);
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
+  const [showBookmarksModal, setShowBookmarksModal] = useState(false);
   const [showJumpModal, setShowJumpModal] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
+  const [scrollPct, setScrollPct] = useState(0);
   const [angInput, setAngInput] = useState('');
   const [activeTukIndex, setActiveTukIndex] = useState<number | null>(null);
 
@@ -172,11 +227,14 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
   const pendingPrependScrollHeightRef = useRef<number | null>(null);
   const hasUserScrolledRef = useRef(false);
   const jumpInputRef = useRef<HTMLInputElement | null>(null);
+  const moreMenuRef = useRef<HTMLDivElement | null>(null);
 
   const gurmukhiFontClass =
     settings.fontFamily === 'Noto Serif Gurmukhi'
       ? 'font-gurmukhi-serif'
       : 'font-gurmukhi-noto';
+
+  const isCentered = settings.textAlign === 'center';
 
   useEffect(() => {
     setActiveTukIndex(null);
@@ -189,6 +247,38 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target.mode, target.mode === 'baani' ? target.baaniId : '']);
+
+  // Close More popover on outside click / Escape
+  useEffect(() => {
+    if (!showMoreMenu) return;
+    const onMouseDown = (e: MouseEvent) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
+        setShowMoreMenu(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowMoreMenu(false);
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onMouseDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [showMoreMenu]);
+
+  // Close Display sheet / Bookmarks modal on Escape
+  useEffect(() => {
+    if (!showDisplaySheet && !showBookmarksModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowDisplaySheet(false);
+        setShowBookmarksModal(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showDisplaySheet, showBookmarksModal]);
 
   const loadBani = useCallback(async (slug: string, pothiId: string) => {
     const data = resolveBaaniForPothi(pothiId, slug);
@@ -208,7 +298,10 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
   }, []);
 
   useEffect(() => {
-    if (target.mode !== 'baani') { setLoadedBanis([]); return; }
+    if (target.mode !== 'baani') {
+      setLoadedBanis([]);
+      return;
+    }
     let cancelled = false;
     setBaniLoading(true);
     setLoadedBanis([]);
@@ -217,7 +310,9 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
       setLoadedBanis(loaded ? [loaded] : []);
       setBaniLoading(false);
     });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [target, loadBani]);
 
   const appendNextBani = useCallback(async () => {
@@ -231,7 +326,11 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
     setBaniLoading(true);
     try {
       const loaded = await loadBani(next.id, target.pothiId);
-      if (loaded) setLoadedBanis((prev) => prev.some((b) => b.slug === loaded.slug) ? prev : [...prev, loaded]);
+      if (loaded) {
+        setLoadedBanis((prev) =>
+          prev.some((b) => b.slug === loaded.slug) ? prev : [...prev, loaded],
+        );
+      }
     } finally {
       loadingBaniRef.current = false;
       setBaniLoading(false);
@@ -242,22 +341,39 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
     if (target.mode !== 'baani' || typeof IntersectionObserver === 'undefined') return;
     const el = baniSentinelRef.current;
     if (!el) return;
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting)) void appendNextBani();
-    }, { rootMargin: '300px 0px' });
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) void appendNextBani();
+      },
+      { rootMargin: '300px 0px' },
+    );
     observer.observe(el);
     return () => observer.disconnect();
   }, [target.mode, appendNextBani]);
 
+  // Track user scroll & compute scroll percentage for Reading Progress Pill
   useEffect(() => {
-    const onScroll = () => {
+    const computeProgress = () => {
       if (window.scrollY > 40) {
         hasUserScrolledRef.current = true;
       }
+      const doc = document.documentElement;
+      const maxScroll = Math.max(0, doc.scrollHeight - window.innerHeight);
+      if (maxScroll <= 0) {
+        setScrollPct(100);
+      } else {
+        const pct = Math.round((window.scrollY / maxScroll) * 100);
+        setScrollPct(Math.max(1, Math.min(100, pct)));
+      }
     };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
+    computeProgress();
+    window.addEventListener('scroll', computeProgress, { passive: true });
+    window.addEventListener('resize', computeProgress, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', computeProgress);
+      window.removeEventListener('resize', computeProgress);
+    };
+  }, [target, loadedBanis.length]);
 
   useEffect(() => {
     if (activeTukIndex !== null) {
@@ -477,7 +593,7 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
         return {
           headingGurmukhi: data.baani.nameGurmukhi,
           headingEnglish: data.baani.nameEnglish,
-          metaLine: `${data.pothi.name} · ${data.baani.timeOfDay} · ${GRANTH_CATALOG[data.baani.granthSource].shortName}`,
+          accentHeading: `${GRANTH_CATALOG[data.baani.granthSource].fullName} · ${data.pothi.name} · ${data.baani.timeOfDay}`,
           maryadaNote: data.openingNote,
           tuks: fullTuks,
           queueItem,
@@ -514,7 +630,7 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
       return {
         headingGurmukhi: pothi.ardaas.titleGurmukhi,
         headingEnglish: pothi.ardaas.titleEnglish,
-        metaLine: `${pothi.lineage} · ${pothi.region}`,
+        accentHeading: `${pothi.name} · ${pothi.lineage}`,
         maryadaNote: pothi.ardaas.maryadaNote,
         tuks: pothi.ardaas.tuks,
         queueItem,
@@ -555,7 +671,7 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
       return {
         headingGurmukhi: shabad.titleGurmukhi,
         headingEnglish: shabad.titleEnglish,
-        metaLine: `${meta.shortName} · ${meta.unitLabel} ${shabad.ang} · ${shabad.raag} · ${shabad.author}`,
+        accentHeading: `${meta.fullName} · ${meta.unitLabel} ${shabad.ang} · ${shabad.raag}`,
         maryadaNote: null as string | null,
         tuks: shabad.tuks,
         queueItem,
@@ -603,7 +719,7 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
     return {
       headingGurmukhi: currentAngPayload.headingGurmukhi,
       headingEnglish: currentAngPayload.headingEnglish,
-      metaLine: `${meta.shortName} · ${meta.unitLabel} ${currentAngPayload.ang} of ${meta.maxAng} · ${currentAngPayload.raag}`,
+      accentHeading: `${meta.fullName} · ${meta.unitLabel} ${currentAngPayload.ang} of ${meta.maxAng}`,
       maryadaNote: null as string | null,
       tuks: currentAngPayload.tuks,
       queueItem,
@@ -659,6 +775,8 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
   const handleSelectGranth = (granth: GranthId) => {
     const savedAng = sehajProgress[granth] ?? 1;
     onChangeTarget({ mode: 'ang', granth, ang: savedAng });
+    setShowMoreMenu(false);
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   };
 
   const handleStepAng = (delta: number) => {
@@ -669,6 +787,61 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
     onUpdateSehajAng(granth, next);
     onChangeTarget({ mode: 'ang', granth, ang: next });
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  };
+
+  // Previous / Next navigation across either Ang mode or Sampardai Baani sequence
+  const baniSequence = useMemo(
+    () => (target.mode === 'baani' ? getBaniSequenceForPothi(target.pothiId) : []),
+    [target],
+  );
+  const currentBaaniIndex =
+    target.mode === 'baani'
+      ? baniSequence.findIndex((b) => b.id === target.baaniId)
+      : -1;
+
+  const activeGranthMeta = GRANTH_CATALOG[resolved.activeGranth];
+  const currentAngNumber = resolved.activeAng ?? sehajProgress[resolved.activeGranth];
+
+  const canStepPrev =
+    target.mode === 'baani'
+      ? currentBaaniIndex > 0
+      : target.mode === 'ardaas'
+        ? false
+        : currentAngNumber > 1;
+
+  const canStepNext =
+    target.mode === 'baani'
+      ? currentBaaniIndex !== -1 && currentBaaniIndex < baniSequence.length - 1
+      : target.mode === 'ardaas'
+        ? false
+        : currentAngNumber < activeGranthMeta.maxAng;
+
+  const handleStepPrev = () => {
+    if (target.mode === 'baani' && currentBaaniIndex > 0) {
+      const prevBaani = baniSequence[currentBaaniIndex - 1];
+      onChangeTarget({ mode: 'baani', baaniId: prevBaani.id, pothiId: target.pothiId });
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+      return;
+    }
+    if (canStepPrev) {
+      handleStepAng(-1);
+    }
+  };
+
+  const handleStepNext = () => {
+    if (
+      target.mode === 'baani' &&
+      currentBaaniIndex !== -1 &&
+      currentBaaniIndex < baniSequence.length - 1
+    ) {
+      const nextBaani = baniSequence[currentBaaniIndex + 1];
+      onChangeTarget({ mode: 'baani', baaniId: nextBaani.id, pothiId: target.pothiId });
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+      return;
+    }
+    if (canStepNext) {
+      handleStepAng(1);
+    }
   };
 
   const handleJumpSubmit = (e: React.FormEvent) => {
@@ -685,271 +858,729 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
     }
   };
 
-  const activeGranthMeta = GRANTH_CATALOG[resolved.activeGranth];
-  const currentAngNumber = resolved.activeAng ?? sehajProgress[resolved.activeGranth];
+  const handleBack = () => {
+    if (onBack) {
+      onBack();
+    } else if (window.history.length > 1) {
+      window.history.back();
+    } else {
+      onNavigate?.('/');
+    }
+  };
+
   const firstLoadedAng = loadedAngs[0]?.ang ?? currentAngNumber;
   const lastLoadedAng = loadedAngs[loadedAngs.length - 1]?.ang ?? currentAngNumber;
+  const angPct = Math.max(1, Math.min(100, Math.round((currentAngNumber / activeGranthMeta.maxAng) * 100)));
+
+  const topBarTitle =
+    target.mode === 'ang'
+      ? `${COMPACT_GRANTH_LABEL[resolved.activeGranth]} · ${activeGranthMeta.unitLabel} ${currentAngNumber}`
+      : resolved.headingEnglish;
 
   return (
-    <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-6 md:py-9 space-y-6">
-      {/* Sticky Live Ang & Raag Header */}
-      <div
-        data-testid="sticky-ang-header"
-        className="sticky top-12 md:top-16 z-30 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-2.5 border-b pothi-divider bg-[var(--surface-card)]/95 backdrop-blur-md"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="min-w-0 flex items-center gap-2.5">
-            <span className="text-xs font-semibold text-[var(--accent-gold)] whitespace-nowrap">
-              {COMPACT_GRANTH_LABEL[resolved.activeGranth]}
-            </span>
-            <span aria-hidden="true" className="text-[var(--border-strong)]">·</span>
-            <span
+    <div className="min-h-screen w-full bg-[var(--surface-canvas)] text-[var(--ink-primary)] pb-28">
+      {/* Ultra-Clean Single Sticky 48px Top Bar */}
+      {!focusMode && (
+        <header
+          data-testid="sticky-ang-header"
+          className="sticky top-0 z-40 h-12 border-b border-[var(--border-hairline)]/65 bg-[var(--surface-canvas)]/95 backdrop-blur-md"
+        >
+          <div className="mx-auto flex h-full max-w-4xl items-center justify-between gap-2 px-1.5 sm:px-6">
+            <button
+              type="button"
+              onClick={handleBack}
+              aria-label="Back"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--accent-gold)]"
+            >
+              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+            </button>
+
+            <p
               data-testid="sticky-ang-label"
-              className="text-xs sm:text-sm font-mono-nums font-semibold text-[var(--ink-primary)] whitespace-nowrap"
+              className="min-w-0 flex-1 text-center text-sm font-semibold text-[var(--ink-primary)] truncate px-1"
             >
-              {resolved.activeAng !== null
-                ? `${activeGranthMeta.unitLabel} ${resolved.activeAng} / ${activeGranthMeta.maxAng}`
-                : resolved.headingEnglish}
-            </span>
-            {formatGranthSectionLabel(resolved.activeGranth, resolved.activeRaag, resolved.activeAng) && (
-              <>
-                <span aria-hidden="true" className="hidden sm:inline text-[var(--border-strong)]">·</span>
-                <span
-                  data-testid="sticky-raag-label"
-                  className="hidden sm:inline text-xs text-[var(--ink-muted)] truncate max-w-[240px]"
-                >
-                  {formatGranthSectionLabel(resolved.activeGranth, resolved.activeRaag, resolved.activeAng)}
-                </span>
-              </>
-            )}
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              data-testid="open-jump-modal-btn"
-              onClick={() => setShowJumpModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border pothi-divider bg-[var(--surface-subtle)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--accent-gold)] cursor-pointer min-h-[34px]"
-            >
-              <Compass className="h-3.5 w-3.5 text-[var(--accent-gold)]" aria-hidden="true" />
-              Jump to {activeGranthMeta.unitLabel}
-            </button>
-            <button
-              type="button"
-              onClick={() => onToggleBookmark(resolved.bookmarkCandidate)}
-              aria-pressed={isBookmarked}
-              aria-label={isBookmarked ? 'Remove bookmark' : 'Bookmark current reading'}
-              className={`inline-flex items-center justify-center rounded-lg border px-2.5 py-1.5 text-xs font-medium cursor-pointer min-h-[34px] ${
-                isBookmarked
-                  ? 'border-[var(--accent-gold)] bg-[var(--accent-gold-soft)] text-[var(--ink-primary)]'
-                  : 'pothi-divider text-[var(--ink-secondary)] hover:border-[var(--accent-gold)]'
-              }`}
-            >
-              <Bookmark
-                className={`h-3.5 w-3.5 ${isBookmarked ? 'fill-[var(--accent-gold)] text-[var(--accent-gold)]' : ''}`}
-                aria-hidden="true"
-              />
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowControls((v) => !v)}
-              aria-expanded={showControls}
-              className="inline-flex items-center gap-1 rounded-lg border pothi-divider px-2.5 py-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] cursor-pointer min-h-[34px]"
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">{showControls ? 'Hide' : 'Controls'}</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* 3-Card Local Sehaj Paath Progress Stats */}
-      <section
-        aria-label="Sehaj Paath Progress Summary"
-        data-testid="sehaj-stats-header"
-        className="grid grid-cols-3 gap-3"
-      >
-        <div className="rounded-xl border pothi-divider pothi-surface px-4 py-3 flex items-center gap-3">
-          <Flame className="h-4 w-4 text-[var(--accent-gold)] shrink-0 hidden sm:block" aria-hidden="true" />
-          <div className="min-w-0">
-            <p className="text-[11px] text-[var(--ink-muted)] truncate">Day Streak</p>
-            <p className="font-mono-nums text-lg font-semibold text-[var(--ink-primary)]">
-              {sehajStats.streakDays} {sehajStats.streakDays === 1 ? 'Day' : 'Days'}
+              {topBarTitle}
             </p>
-          </div>
-        </div>
-        <div className="rounded-xl border pothi-divider pothi-surface px-4 py-3 flex items-center gap-3">
-          <BookOpenText className="h-4 w-4 text-[var(--accent-gold)] shrink-0 hidden sm:block" aria-hidden="true" />
-          <div className="min-w-0">
-            <p className="text-[11px] text-[var(--ink-muted)] truncate">Total Angs Read</p>
-            <p className="font-mono-nums text-lg font-semibold text-[var(--ink-primary)]">
-              {sehajStats.totalAngsRead}
-            </p>
-          </div>
-        </div>
-        <div className="rounded-xl border pothi-divider pothi-surface px-4 py-3 flex items-center gap-3">
-          <Trophy className="h-4 w-4 text-[var(--accent-gold)] shrink-0 hidden sm:block" aria-hidden="true" />
-          <div className="min-w-0">
-            <p className="text-[11px] text-[var(--ink-muted)] truncate">Completed Paaths</p>
-            <p className="font-mono-nums text-lg font-semibold text-[var(--ink-primary)]">
-              {sehajStats.completedPaaths}
-            </p>
-          </div>
-        </div>
-      </section>
 
-      {/* Granth Switcher & Independent Sehaj Paath Ang Stepper */}
-      <section
-        aria-label="Sehaj Paath Granth and Ang Navigation"
-        className="rounded-2xl border pothi-divider pothi-surface p-4 sm:p-5 space-y-4"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div
-            role="group"
-            aria-label="Select Granth for Sehaj Paath"
-            className="flex flex-wrap items-center gap-1.5"
-          >
-            {GRANTH_LIST.map((g) => {
-              const active = resolved.activeGranth === g.id && target.mode === 'ang';
-              return (
-                <button
-                  key={g.id}
-                  type="button"
-                  title={g.fullName}
-                  aria-pressed={active}
-                  onClick={() => handleSelectGranth(g.id)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-medium whitespace-nowrap cursor-pointer min-h-[36px] ${
-                    active
-                      ? 'bg-[var(--accent-navy)] text-white dark:text-[#0B1220]'
-                      : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+            <div ref={moreMenuRef} className="relative flex items-center gap-0.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => onNavigate?.('/searcher')}
+                aria-label="Search Gurbani"
+                title="Search Gurbani"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+              >
+                <Search className="h-[18px] w-[18px]" aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onToggleBookmark(resolved.bookmarkCandidate)}
+                aria-pressed={isBookmarked}
+                aria-label={isBookmarked ? 'Remove bookmark' : 'Bookmark current reading'}
+                title={isBookmarked ? 'Remove bookmark' : 'Bookmark'}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+              >
+                <Bookmark
+                  className={`h-[18px] w-[18px] ${
+                    isBookmarked
+                      ? 'fill-[var(--accent-gold)] text-[var(--accent-gold)]'
+                      : ''
                   }`}
+                  aria-hidden="true"
+                />
+              </button>
+
+              <button
+                type="button"
+                data-testid="reader-more-btn"
+                aria-haspopup="menu"
+                aria-expanded={showMoreMenu}
+                aria-label="More reading tools"
+                title="Queue, Tanpura, Jump & Stats"
+                onClick={() => setShowMoreMenu((v) => !v)}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-full text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+              >
+                <MoreHorizontal className="h-[18px] w-[18px]" aria-hidden="true" />
+              </button>
+
+              {/* More Menu Popover: Queue, Tanpura, Jump to Ang, Granths, Bookmarks, Present & Paath Stats */}
+              {showMoreMenu && (
+                <div
+                  role="menu"
+                  aria-label="Reader options"
+                  className="absolute right-1 top-12 z-50 w-72 sm:w-80 rounded-2xl border pothi-divider bg-[var(--surface-card)] shadow-2xl p-3.5 space-y-3.5 text-left"
                 >
-                  {COMPACT_GRANTH_LABEL[g.id]}{' '}
-                  <span className="font-mono-nums opacity-80">
-                    ({sehajProgress[g.id]})
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setShowBookmarksPanel((v) => !v)}
-            aria-expanded={showBookmarksPanel}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium cursor-pointer min-h-[36px] whitespace-nowrap ${
-              showBookmarksPanel
-                ? 'border-[var(--accent-gold)] bg-[var(--accent-gold-soft)] text-[var(--ink-primary)]'
-                : 'pothi-divider text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)]'
-            }`}
-          >
-            <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
-            Saved ({bookmarks.length})
-          </button>
-        </div>
-
-        {/* Saved Bookmarks Quick Switcher */}
-        {showBookmarksPanel && (
-          <div className="rounded-xl border pothi-divider bg-[var(--surface-subtle)]/70 p-3.5 space-y-2.5">
-            <p className="text-xs font-semibold text-[var(--ink-primary)]">
-              Saved Bookmarks ({bookmarks.length})
-            </p>
-            {bookmarks.length === 0 ? (
-              <p className="text-xs text-[var(--ink-muted)]">
-                No saved bookmarks yet. Click Bookmark on any Shabad, Ang, or Baani to pin it here.
-              </p>
-            ) : (
-              <div className="flex flex-wrap gap-2">
-                {bookmarks.map((bm) => (
-                  <button
-                    key={bm.id}
-                    type="button"
-                    onClick={() => {
-                      onOpenBookmark(bm);
-                      setShowBookmarksPanel(false);
-                    }}
-                    className="inline-flex items-center gap-2 rounded-lg border pothi-divider bg-[var(--surface-card)] px-3 py-1.5 text-xs text-[var(--ink-primary)] hover:border-[var(--accent-gold)] cursor-pointer"
+                  {/* Paath Stats Summary */}
+                  <div
+                    data-testid="sehaj-stats-header"
+                    className="grid grid-cols-3 gap-2 rounded-xl border pothi-divider bg-[var(--surface-subtle)]/70 p-2.5 text-center"
                   >
-                    <span lang="pa" className={`${gurmukhiFontClass} font-medium`}>
-                      {bm.titleGurmukhi}
-                    </span>
-                    <span className="text-[var(--ink-muted)]">· {bm.titleEnglish}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+                    <div>
+                      <p className="inline-flex items-center justify-center gap-1 text-[10px] text-[var(--ink-muted)]">
+                        <Flame className="h-3 w-3 text-[var(--accent-gold)]" aria-hidden="true" />
+                        Streak
+                      </p>
+                      <p className="font-mono-nums text-xs font-semibold text-[var(--ink-primary)]">
+                        {sehajStats.streakDays}d
+                      </p>
+                    </div>
+                    <div>
+                      <p className="inline-flex items-center justify-center gap-1 text-[10px] text-[var(--ink-muted)]">
+                        <BookOpenText className="h-3 w-3 text-[var(--accent-gold)]" aria-hidden="true" />
+                        Angs
+                      </p>
+                      <p className="font-mono-nums text-xs font-semibold text-[var(--ink-primary)]">
+                        {sehajStats.totalAngsRead}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="inline-flex items-center justify-center gap-1 text-[10px] text-[var(--ink-muted)]">
+                        <Trophy className="h-3 w-3 text-[var(--accent-gold)]" aria-hidden="true" />
+                        Paaths
+                      </p>
+                      <p className="font-mono-nums text-xs font-semibold text-[var(--ink-primary)]">
+                        {sehajStats.completedPaaths}
+                      </p>
+                    </div>
+                  </div>
 
-        {/* Ang Stepper + Direct Jump */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t pothi-divider">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => handleStepAng(-1)}
-              disabled={currentAngNumber <= 1}
-              className="inline-flex items-center gap-1.5 rounded-lg border pothi-divider px-3 py-2 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] disabled:opacity-35 cursor-pointer min-h-[40px]"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              Prev {activeGranthMeta.unitLabel}
-            </button>
-            <span className="px-2 text-xs font-mono-nums font-semibold text-[var(--ink-primary)]">
-              {activeGranthMeta.unitLabel} {currentAngNumber} / {activeGranthMeta.maxAng}
-            </span>
-            <button
-              type="button"
-              onClick={() => handleStepAng(1)}
-              disabled={currentAngNumber >= activeGranthMeta.maxAng}
-              className="inline-flex items-center gap-1.5 rounded-lg border pothi-divider px-3 py-2 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] disabled:opacity-35 cursor-pointer min-h-[40px]"
-            >
-              Next {activeGranthMeta.unitLabel}
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
+                  {/* Quick Actions */}
+                  <div className="space-y-1">
+                    <button
+                      type="button"
+                      data-testid="open-jump-modal-btn"
+                      onClick={() => {
+                        setShowMoreMenu(false);
+                        setShowJumpModal(true);
+                      }}
+                      className="w-full flex items-center justify-between rounded-xl px-3 py-2 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer min-h-[38px]"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Compass className="h-4 w-4 text-[var(--accent-gold)]" aria-hidden="true" />
+                        Jump to {activeGranthMeta.unitLabel}
+                      </span>
+                      <span className="font-mono-nums text-[11px] text-[var(--ink-muted)]">
+                        {currentAngNumber} / {activeGranthMeta.maxAng}
+                      </span>
+                    </button>
 
-          <form onSubmit={handleJumpSubmit} className="flex items-center gap-2">
-            <div className="relative flex items-center">
-              <label htmlFor="reader-ang-jump" className="sr-only">
-                Jump to Ang number
-              </label>
-              <input
-                id="reader-ang-jump"
-                type="text"
-                inputMode="numeric"
-                value={angInput}
-                onChange={(e) => setAngInput(e.target.value.replace(/[^\d]/g, ''))}
-                placeholder={`Go to ${activeGranthMeta.unitLabel}...`}
-                className="w-40 sm:w-44 rounded-lg border pothi-divider bg-[var(--surface-canvas)] pl-3 pr-8 py-2 text-xs font-mono-nums text-[var(--ink-primary)] min-h-[38px]"
-              />
-              {angInput && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMoreMenu(false);
+                        setShowDisplaySheet(true);
+                      }}
+                      className="w-full flex items-center justify-between rounded-xl px-3 py-2 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer min-h-[38px]"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Music2 className="h-4 w-4 text-[var(--accent-gold)]" aria-hidden="true" />
+                        Tanpura &amp; Display Sheet
+                      </span>
+                    </button>
+
+                    {resolved.queueItem && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onEnqueueCurrent(resolved.queueItem!);
+                          setShowMoreMenu(false);
+                        }}
+                        className="w-full flex items-center justify-between rounded-xl px-3 py-2 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer min-h-[38px]"
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          {isQueued ? (
+                            <Check className="h-4 w-4 text-[var(--accent-gold)]" aria-hidden="true" />
+                          ) : (
+                            <Layers className="h-4 w-4 text-[var(--accent-gold)]" aria-hidden="true" />
+                          )}
+                          {isQueued ? 'In Queue' : 'Add Current to Queue'}
+                        </span>
+                      </button>
+                    )}
+
+                    {onOpenQueue && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowMoreMenu(false);
+                          onOpenQueue();
+                        }}
+                        className="w-full flex items-center justify-between rounded-xl px-3 py-2 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer min-h-[38px]"
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <Layers className="h-4 w-4 text-[var(--ink-secondary)]" aria-hidden="true" />
+                          View Queue
+                        </span>
+                        <span className="font-mono-nums text-[11px] text-[var(--accent-gold)]">
+                          {queue.length}
+                        </span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMoreMenu(false);
+                        setShowBookmarksModal(true);
+                      }}
+                      className="w-full flex items-center justify-between rounded-xl px-3 py-2 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer min-h-[38px]"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <Bookmark className="h-4 w-4 text-[var(--ink-secondary)]" aria-hidden="true" />
+                        Saved Bookmarks
+                      </span>
+                      <span className="font-mono-nums text-[11px] text-[var(--ink-muted)]">
+                        {bookmarks.length}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMoreMenu(false);
+                        if (resolved.queueItem) {
+                          onLaunchPresenterWithItem(resolved.queueItem);
+                        } else {
+                          onNavigate?.('/pothi-present');
+                        }
+                      }}
+                      className="w-full flex items-center justify-between rounded-xl px-3 py-2 text-xs font-medium text-[var(--ink-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer min-h-[38px]"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <MonitorPlay className="h-4 w-4 text-[var(--accent-gold)]" aria-hidden="true" />
+                        Present / OBS Overlay
+                      </span>
+                    </button>
+                  </div>
+
+                  {/* Switch Granth */}
+                  <div className="pt-2.5 border-t pothi-divider space-y-2">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-muted)]">
+                      Switch Granth
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {GRANTH_LIST.map((g) => {
+                        const active = resolved.activeGranth === g.id && target.mode === 'ang';
+                        return (
+                          <button
+                            key={g.id}
+                            type="button"
+                            title={g.fullName}
+                            onClick={() => handleSelectGranth(g.id)}
+                            className={`rounded-lg px-2.5 py-1.5 text-[11px] font-medium cursor-pointer ${
+                              active
+                                ? 'bg-[var(--accent-navy)] text-white dark:text-[#0B1220]'
+                                : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                            }`}
+                          >
+                            {COMPACT_GRANTH_LABEL[g.id]} ({sehajProgress[g.id]})
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </header>
+      )}
+
+      {/* Subtle Floating Reading Progress Pill */}
+      {!focusMode && (
+        <div
+          data-testid="reading-progress-pill"
+          aria-live="off"
+          className="fixed top-14 right-3 sm:right-6 z-30 pointer-events-none rounded-full border border-[var(--border-hairline)]/80 bg-[var(--surface-subtle)]/90 px-2.5 py-0.5 text-[11px] font-mono-nums font-medium text-[var(--ink-muted)] backdrop-blur-xs shadow-xs"
+        >
+          {target.mode === 'ang'
+            ? `${activeGranthMeta.unitLabel} ${currentAngNumber} · ${angPct}%`
+            : `${scrollPct}%`}
+        </div>
+      )}
+
+      {/* Full-Bleed Edge-to-Edge Pothi Sahib Reading Canvas */}
+      <main className="mx-auto w-full max-w-3xl px-5 sm:px-8 md:px-12 pt-4 md:pt-8">
+        {target.mode === 'ang' ? (
+          <div className="space-y-10">
+            {/* Top Infinite Prepend Trigger */}
+            <div ref={topSentinelRef} className="flex justify-center">
+              {firstLoadedAng > 1 && (
                 <button
                   type="button"
-                  onClick={() => setAngInput('')}
-                  aria-label="Clear Ang number"
-                  className="absolute right-1.5 inline-flex h-6 w-6 items-center justify-center rounded text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+                  data-testid="load-prev-ang-btn"
+                  disabled={loadingEdge === 'prev'}
+                  onClick={() => void prependPrevAng()}
+                  className="inline-flex items-center gap-1.5 rounded-full border pothi-divider bg-[var(--surface-subtle)]/70 px-4 py-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--accent-gold)] cursor-pointer min-h-[36px]"
                 >
-                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  <ChevronUp className="h-3.5 w-3.5 text-[var(--accent-gold)]" aria-hidden="true" />
+                  {loadingEdge === 'prev'
+                    ? `Loading ${activeGranthMeta.unitLabel} ${firstLoadedAng - 1}…`
+                    : `Previous ${activeGranthMeta.unitLabel} (${firstLoadedAng - 1})`}
                 </button>
               )}
             </div>
+
+            {loadedAngs.map((angBlock, blockIdx) => {
+              const sectionLabel = formatGranthSectionLabel(
+                angBlock.granth,
+                angBlock.raag,
+                angBlock.ang,
+              );
+              return (
+                <article
+                  key={`${angBlock.granth}:${angBlock.ang}`}
+                  data-ang-section="true"
+                  data-ang-number={angBlock.ang}
+                  data-ang-raag={angBlock.raag}
+                  ref={(el) => {
+                    if (el) angSectionRefs.current.set(angBlock.ang, el);
+                    else angSectionRefs.current.delete(angBlock.ang);
+                  }}
+                  className="space-y-4"
+                >
+                  {/* Original Tatkhalsa Ornamental Header */}
+                  <header className="text-center space-y-2 pb-4 border-b border-[var(--border-hairline)]/50">
+                    <PothiOrnament />
+                    <p className="text-xs sm:text-sm font-semibold tracking-wide text-[#9B2C2C] dark:text-[#F4A261]">
+                      {activeGranthMeta.fullName} · {angBlock.unitLabel} {angBlock.ang} of{' '}
+                      {angBlock.maxAng}
+                      {sectionLabel ? ` · ${sectionLabel}` : ''}
+                    </p>
+                    {blockIdx === 0 ? (
+                      <h1
+                        lang="pa"
+                        className={`${gurmukhiFontClass} text-2xl sm:text-3xl font-semibold text-[var(--ink-primary)]`}
+                      >
+                        {angBlock.headingGurmukhi}
+                      </h1>
+                    ) : (
+                      <h2
+                        lang="pa"
+                        className={`${gurmukhiFontClass} text-2xl sm:text-3xl font-semibold text-[var(--ink-primary)]`}
+                      >
+                        {angBlock.headingGurmukhi}
+                      </h2>
+                    )}
+                    <p className="text-xs text-[var(--ink-muted)]">
+                      {angBlock.headingEnglish}
+                    </p>
+                    {angBlock.granth === 'sarbloh' && (
+                      <p className="inline-flex rounded-full border border-[var(--accent-gold)]/50 bg-[var(--accent-gold-soft)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--ink-primary)]">
+                        Partial text available — 78 lines in Pothi database
+                      </p>
+                    )}
+                  </header>
+
+                  {angBlock.tuks.length > 0 ? (
+                    <div>
+                      {angBlock.tuks.map((tuk, index) => (
+                        <div
+                          key={tuk.id}
+                          ref={(el) => {
+                            if (blockIdx === 0) tukRefs.current[index] = el;
+                          }}
+                        >
+                          <TukLine
+                            tuk={tuk}
+                            larivaar={settings.larivaar}
+                            showTransliteration={settings.showTransliteration}
+                            showTeeka={settings.showTeeka}
+                            showVishraam={settings.showVishraam}
+                            lineSpacing={settings.lineSpacing}
+                            teekaText={teekaByTukId[tuk.id]}
+                            fontFamily={settings.fontFamily}
+                            fontSize={settings.fontSize}
+                            centered={isCentered}
+                            highlighted={
+                              resolved.highlightTukId === tuk.id ||
+                              (blockIdx === 0 && activeTukIndex === index)
+                            }
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="py-10 text-center space-y-3">
+                      <p className="font-display text-lg font-medium text-[var(--ink-primary)]">
+                        Sehaj Paath Bookmark at {angBlock.unitLabel} {angBlock.ang}
+                      </p>
+                      <p className="text-sm text-[var(--ink-muted)] max-w-md mx-auto">
+                        {angBlock.granth === 'sarbloh'
+                          ? 'The Pothi database currently holds 78 Sri Guru Sarabloh Granth Sahib Ji lines in 2 sections.'
+                          : 'Loading from the Pothi database… if this persists, the offline database could not be loaded.'}
+                      </p>
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+
+            {/* Bottom Infinite Scroll Sentinel */}
+            <div ref={bottomSentinelRef} className="flex justify-center py-4">
+              {lastLoadedAng < activeGranthMeta.maxAng ? (
+                <button
+                  type="button"
+                  data-testid="load-next-ang-btn"
+                  disabled={loadingEdge === 'next'}
+                  onClick={() => void appendNextAng()}
+                  className="rounded-full border pothi-divider bg-[var(--surface-subtle)]/70 px-4 py-2 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--accent-gold)] cursor-pointer min-h-[38px]"
+                >
+                  {loadingEdge === 'next'
+                    ? `Loading ${activeGranthMeta.unitLabel} ${lastLoadedAng + 1}…`
+                    : `Continue to ${activeGranthMeta.unitLabel} ${lastLoadedAng + 1}`}
+                </button>
+              ) : (
+                <p className="text-xs text-[var(--ink-muted)]">
+                  End of {activeGranthMeta.fullName} ({activeGranthMeta.maxAng} {activeGranthMeta.unitLabel}s)
+                </p>
+              )}
+            </div>
+          </div>
+        ) : (
+          <article className="space-y-4">
+            {/* Original Tatkhalsa Ornamental Header */}
+            <header className="text-center space-y-2 pb-4 border-b border-[var(--border-hairline)]/50">
+              <PothiOrnament />
+              <p className="text-xs sm:text-sm font-semibold tracking-wide text-[#9B2C2C] dark:text-[#F4A261]">
+                {resolved.accentHeading}
+              </p>
+              <h1
+                lang="pa"
+                className={`${gurmukhiFontClass} text-2xl sm:text-3xl font-semibold text-[var(--ink-primary)]`}
+              >
+                {resolved.headingGurmukhi}
+              </h1>
+              <p className="text-xs sm:text-sm text-[var(--ink-muted)]">
+                {resolved.headingEnglish}
+              </p>
+            </header>
+
+            {resolved.maryadaNote && (
+              <p className="mx-auto max-w-2xl text-center text-xs leading-relaxed text-[var(--ink-muted)] italic px-2">
+                {resolved.maryadaNote}
+              </p>
+            )}
+
+            {target.mode === 'baani' && baniLoading && loadedBanis.length === 0 && (
+              <p className="py-10 text-center text-sm text-[var(--ink-muted)]">
+                Loading full Baani from the Pothi database…
+              </p>
+            )}
+
+            <div>
+              {(target.mode === 'baani'
+                ? loadedBanis.flatMap((b) => b.tuks)
+                : resolved.tuks
+              ).map((tuk, index) => (
+                <div
+                  key={tuk.id}
+                  ref={(el) => {
+                    tukRefs.current[index] = el;
+                  }}
+                >
+                  <TukLine
+                    tuk={tuk}
+                    larivaar={settings.larivaar}
+                    showTransliteration={settings.showTransliteration}
+                    showTeeka={settings.showTeeka}
+                    showVishraam={settings.showVishraam}
+                    lineSpacing={settings.lineSpacing}
+                    teekaText={teekaByTukId[tuk.id]}
+                    fontFamily={settings.fontFamily}
+                    fontSize={settings.fontSize}
+                    centered={isCentered}
+                    highlighted={
+                      resolved.highlightTukId === tuk.id || activeTukIndex === index
+                    }
+                  />
+                </div>
+              ))}
+            </div>
+          </article>
+        )}
+
+        {target.mode === 'baani' && (
+          <div ref={baniSentinelRef} className="flex justify-center py-6">
             <button
-              type="submit"
-              className="rounded-lg border pothi-divider bg-[var(--surface-subtle)] px-3 py-2 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--accent-gold)] cursor-pointer min-h-[38px]"
+              type="button"
+              disabled={baniLoading}
+              onClick={() => void appendNextBani()}
+              className="rounded-full border pothi-divider bg-[var(--surface-subtle)]/70 px-4 py-2 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--accent-gold)] cursor-pointer min-h-[38px]"
             >
-              Go
+              {baniLoading ? 'Loading…' : 'Continue to Next Baani'}
             </button>
-          </form>
-        </div>
+          </div>
+        )}
+      </main>
 
-      </section>
-
-      {/* Typography, Font, Larivaar, Phonetic, Lazy Teeka, Exit Guard & Theme Controls */}
-      {showControls && (
-        <section
-          aria-label="Reading Typography and Display Controls"
-          className="rounded-2xl border pothi-divider pothi-surface p-4 sm:p-5 space-y-4"
+      {/* 5 Floating Circular Bottom Controls (Hidden in Focus Mode) */}
+      {!focusMode ? (
+        <nav
+          aria-label="Reader quick controls"
+          data-testid="reader-floating-controls"
+          className="fixed bottom-4 inset-x-0 z-40 pointer-events-none px-4 sm:px-6"
         >
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="mx-auto max-w-2xl flex items-center justify-between gap-2">
+            {/* 1. Scroll to Top */}
+            <button
+              type="button"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              aria-label="Scroll to top"
+              title="Scroll to top"
+              className="pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#0B1220] text-[#FAF5E8] border border-[#D4AF37]/40 shadow-lg hover:bg-[#16233b] cursor-pointer"
+            >
+              <ArrowUp className="h-4 w-4" aria-hidden="true" />
+            </button>
+
+            {/* 2 & 3. Previous / Next Bani or Ang */}
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleStepPrev}
+                disabled={!canStepPrev}
+                aria-label={target.mode === 'baani' ? 'Previous Baani' : `Previous ${activeGranthMeta.unitLabel}`}
+                title={target.mode === 'baani' ? 'Previous Baani' : `Previous ${activeGranthMeta.unitLabel}`}
+                className="pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#0B1220] text-[#FAF5E8] border border-[#D4AF37]/40 shadow-lg hover:bg-[#16233b] disabled:opacity-35 cursor-pointer"
+              >
+                <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={handleStepNext}
+                disabled={!canStepNext}
+                aria-label={target.mode === 'baani' ? 'Next Baani' : `Next ${activeGranthMeta.unitLabel}`}
+                title={target.mode === 'baani' ? 'Next Baani' : `Next ${activeGranthMeta.unitLabel}`}
+                className="pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#0B1220] text-[#FAF5E8] border border-[#D4AF37]/40 shadow-lg hover:bg-[#16233b] disabled:opacity-35 cursor-pointer"
+              >
+                <ChevronRight className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            {/* 4 & 5. Display & Tanpura Sheet + Focus Mode */}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                data-testid="reader-display-sheet-btn"
+                onClick={() => setShowDisplaySheet(true)}
+                aria-label="Display settings and Tanpura audio"
+                title="Display & Tanpura"
+                className="pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#0B1220] text-[#FAF5E8] border border-[#D4AF37]/40 shadow-lg hover:bg-[#16233b] cursor-pointer"
+              >
+                <Settings2 className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                data-testid="reader-focus-mode-btn"
+                onClick={() => setFocusMode(true)}
+                aria-label="Enter distraction-free focus mode"
+                title="Focus Mode"
+                className="pointer-events-auto inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#0B1220] text-[#FAF5E8] border border-[#D4AF37]/40 shadow-lg hover:bg-[#16233b] cursor-pointer"
+              >
+                <Maximize2 className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </nav>
+      ) : (
+        <button
+          type="button"
+          data-testid="reader-exit-focus-btn"
+          onClick={() => setFocusMode(false)}
+          aria-label="Exit focus mode"
+          title="Show Reader Controls"
+          className="fixed bottom-4 right-4 z-40 inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#0B1220]/70 text-[#FAF5E8] border border-[#D4AF37]/35 backdrop-blur-xs opacity-60 hover:opacity-100 shadow-lg cursor-pointer"
+        >
+          <Minimize2 className="h-4 w-4" aria-hidden="true" />
+        </button>
+      )}
+
+      {/* Persistent Bottom Display & Tanpura Sheet (keeps Tanpura alive when dismissed) */}
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Display settings and Tanpura audio"
+        aria-hidden={!showDisplaySheet}
+        data-testid="reader-display-sheet"
+        className={
+          showDisplaySheet
+            ? 'fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs sm:p-4'
+            : 'hidden'
+        }
+        onClick={(e) => {
+          if (e.target === e.currentTarget) setShowDisplaySheet(false);
+        }}
+      >
+        <div className="w-full sm:max-w-2xl max-h-[88vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl border pothi-divider bg-[var(--surface-card)] p-5 sm:p-6 shadow-2xl space-y-5">
+          <div className="w-10 h-1 rounded-full bg-[var(--border-strong)] mx-auto sm:hidden" aria-hidden="true" />
+
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-display text-lg font-semibold text-[var(--ink-primary)]">
+              Display &amp; Tanpura
+            </h2>
+            <button
+              type="button"
+              onClick={() => setShowDisplaySheet(false)}
+              aria-label="Close display sheet"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border pothi-divider text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          {/* Font Size */}
+          <div className="flex items-center gap-3">
+            <label
+              htmlFor="gurmukhi-font-size"
+              className="text-xs font-semibold text-[var(--ink-secondary)] whitespace-nowrap"
+            >
+              Size ({settings.fontSize}px)
+            </label>
+            <input
+              id="gurmukhi-font-size"
+              type="range"
+              min={18}
+              max={48}
+              step={2}
+              value={settings.fontSize}
+              onChange={(e) =>
+                onUpdateSettings({ fontSize: Number(e.target.value) })
+              }
+              className="w-full accent-[var(--accent-gold)] cursor-pointer"
+            />
+          </div>
+
+          {/* Typeface + Text Alignment + Spacing */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div
+              className="flex items-center gap-1 rounded-lg border pothi-divider bg-[var(--surface-subtle)] p-1"
+              role="group"
+              aria-label="Gurmukhi typeface"
+            >
+              {(
+                [
+                  { id: 'Noto Sans Gurmukhi', label: 'Sans' },
+                  { id: 'Noto Serif Gurmukhi', label: 'Serif' },
+                ] as Array<{ id: GurmukhiFont; label: string }>
+              ).map((f) => {
+                const active = settings.fontFamily === f.id;
+                return (
+                  <button
+                    key={f.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onUpdateSettings({ fontFamily: f.id })}
+                    className={`flex-1 rounded-md px-2 py-1.5 text-xs font-medium cursor-pointer ${
+                      active
+                        ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] shadow-xs'
+                        : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div
+              className="flex items-center gap-1 rounded-lg border pothi-divider bg-[var(--surface-subtle)] p-1"
+              role="group"
+              aria-label="Text alignment"
+            >
+              <button
+                type="button"
+                aria-pressed={settings.textAlign === 'center'}
+                onClick={() => onUpdateSettings({ textAlign: 'center' })}
+                className={`flex-1 inline-flex items-center justify-center gap-1 rounded-md px-2 py-1.5 text-xs font-medium cursor-pointer ${
+                  settings.textAlign === 'center'
+                    ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] shadow-xs'
+                    : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                <AlignCenter className="h-3.5 w-3.5" aria-hidden="true" />
+                Center
+              </button>
+              <button
+                type="button"
+                aria-pressed={settings.textAlign === 'left'}
+                onClick={() => onUpdateSettings({ textAlign: 'left' })}
+                className={`flex-1 inline-flex items-center justify-center gap-1 rounded-md px-2 py-1.5 text-xs font-medium cursor-pointer ${
+                  settings.textAlign === 'left'
+                    ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] shadow-xs'
+                    : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                <AlignLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                Left
+              </button>
+            </div>
+
+            <div
+              className="flex items-center gap-1 rounded-lg border pothi-divider bg-[var(--surface-subtle)] p-1"
+              role="group"
+              aria-label="Line spacing"
+            >
+              {(['compact', 'comfortable', 'spacious'] as LineSpacingMode[]).map((sp) => (
+                <button
+                  key={sp}
+                  type="button"
+                  aria-pressed={settings.lineSpacing === sp}
+                  onClick={() => onUpdateSettings({ lineSpacing: sp })}
+                  className={`flex-1 rounded-md px-1.5 py-1.5 text-[11px] font-medium capitalize cursor-pointer ${
+                    settings.lineSpacing === sp
+                      ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] shadow-xs'
+                      : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                  }`}
+                >
+                  {sp}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Script & Meaning Toggles */}
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               data-testid="toggle-larivaar-btn"
@@ -962,6 +1593,19 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
               }`}
             >
               Larivaar: {settings.larivaar ? 'On' : 'Off'}
+            </button>
+
+            <button
+              type="button"
+              aria-pressed={settings.showVishraam}
+              onClick={() => onUpdateSettings({ showVishraam: !settings.showVishraam })}
+              className={`rounded-lg border px-3 py-2 text-xs font-medium cursor-pointer min-h-[38px] ${
+                settings.showVishraam
+                  ? 'border-[var(--accent-gold)] bg-[var(--accent-gold-soft)] text-[var(--accent-gold)]'
+                  : 'pothi-divider text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+              }`}
+            >
+              Coloured Vishraams: {settings.showVishraam ? 'On' : 'Off'}
             </button>
 
             <button
@@ -998,26 +1642,12 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
 
             <button
               type="button"
-              aria-pressed={settings.showVishraam}
-              onClick={() => onUpdateSettings({ showVishraam: !settings.showVishraam })}
-              className={`rounded-lg border px-3 py-2 text-xs font-medium cursor-pointer min-h-[38px] ${
-                settings.showVishraam
-                  ? 'border-[var(--accent-gold)] bg-[var(--accent-gold-soft)] text-[var(--accent-gold)]'
-                  : 'pothi-divider text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-              }`}
-            >
-              Vishraam: {settings.showVishraam ? 'On' : 'Off'}
-            </button>
-
-            <button
-              type="button"
               aria-pressed={settings.paathExitGuard}
               onClick={() =>
                 onUpdateSettings({
                   paathExitGuard: !settings.paathExitGuard,
                 })
               }
-              title="Prompt before accidentally reloading or closing the tab during Paath"
               className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium cursor-pointer min-h-[38px] ${
                 settings.paathExitGuard
                   ? 'border-[var(--accent-gold)] bg-[var(--accent-gold-soft)] text-[var(--accent-gold)]'
@@ -1027,476 +1657,128 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
               <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
               Exit Guard: {settings.paathExitGuard ? 'On' : 'Off'}
             </button>
+          </div>
 
-            <div className="flex items-center gap-1 rounded-lg border pothi-divider bg-[var(--surface-subtle)] p-0.5 ml-auto">
-              {(['compact', 'comfortable', 'spacious'] as LineSpacingMode[]).map((sp) => (
+          {settings.showTeeka && (
+            <p data-testid="teeka-status-note" className="text-[11px] text-[var(--accent-gold)] font-medium">
+              {teekaStatus === 'loading'
+                ? 'Loading Public-Domain Teeka…'
+                : teekaStatus === 'ready'
+                  ? 'Public-Domain Teeka DB active'
+                  : 'Public-Domain Teeka ready (built-in PD notes active)'}
+            </p>
+          )}
+
+          {/* Theme Selector */}
+          <div
+            className="flex items-center gap-1 rounded-lg border pothi-divider bg-[var(--surface-subtle)] p-1"
+            role="group"
+            aria-label="Reader theme"
+          >
+            {(
+              [
+                { id: 'light', label: 'Light', icon: Sun },
+                { id: 'parchment', label: 'Parchment', icon: BookMarked },
+                { id: 'dark', label: 'Night', icon: Moon },
+              ] as const
+            ).map((t) => {
+              const Icon = t.icon;
+              const active = settings.theme === t.id;
+              return (
                 <button
-                  key={sp}
+                  key={t.id}
                   type="button"
-                  aria-pressed={settings.lineSpacing === sp}
-                  onClick={() => onUpdateSettings({ lineSpacing: sp })}
-                  className={`rounded-md px-2 py-1 text-[11px] font-medium capitalize cursor-pointer ${
-                    settings.lineSpacing === sp
+                  aria-pressed={active}
+                  onClick={() => onUpdateSettings({ theme: t.id as ThemeMode })}
+                  className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-md px-2 py-2 text-xs font-medium cursor-pointer ${
+                    active
                       ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] shadow-xs'
                       : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
                   }`}
                 >
-                  {sp}
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t.label}
                 </button>
-              ))}
-            </div>
+              );
+            })}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-3 border-t pothi-divider items-center">
-            {/* Gurmukhi Font Switcher (Strictly Noto Sans Gurmukhi / Noto Serif Gurmukhi) */}
-            <div
-              className="flex items-center gap-1 rounded-lg border pothi-divider bg-[var(--surface-subtle)] p-1"
-              role="group"
-              aria-label="Gurmukhi typeface"
-            >
-              {(
-                [
-                  { id: 'Noto Sans Gurmukhi', label: 'Noto Sans' },
-                  { id: 'Noto Serif Gurmukhi', label: 'Noto Serif' },
-                ] as Array<{ id: GurmukhiFont; label: string }>
-              ).map((f) => {
-                const active = settings.fontFamily === f.id;
-                return (
-                  <button
-                    key={f.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => onUpdateSettings({ fontFamily: f.id })}
-                    className={`flex-1 rounded-md px-2.5 py-1.5 text-xs font-medium cursor-pointer whitespace-nowrap ${
-                      active
-                        ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] shadow-xs'
-                        : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
-                    }`}
-                  >
-                    {f.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Font Size Slider */}
-            <div className="flex items-center gap-3">
-              <label
-                htmlFor="gurmukhi-font-size"
-                className="text-xs font-medium text-[var(--ink-secondary)] whitespace-nowrap"
-              >
-                Size ({settings.fontSize}px)
-              </label>
-              <input
-                id="gurmukhi-font-size"
-                type="range"
-                min={18}
-                max={48}
-                step={2}
-                value={settings.fontSize}
-                onChange={(e) =>
-                  onUpdateSettings({ fontSize: Number(e.target.value) })
-                }
-                className="w-full accent-[var(--accent-gold)] cursor-pointer"
-              />
-            </div>
-
-            {/* Theme Selector */}
-            <div
-              className="flex items-center justify-end gap-1 rounded-lg border pothi-divider bg-[var(--surface-subtle)] p-1"
-              role="group"
-              aria-label="Reader theme"
-            >
-              {(
-                [
-                  { id: 'light', label: 'Light', icon: Sun },
-                  { id: 'parchment', label: 'Parchment', icon: BookMarked },
-                  { id: 'dark', label: 'Night', icon: Moon },
-                ] as const
-              ).map((t) => {
-                const Icon = t.icon;
-                const active = settings.theme === t.id;
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => onUpdateSettings({ theme: t.id as ThemeMode })}
-                    className={`flex-1 inline-flex items-center justify-center gap-1 rounded-md px-2 py-1.5 text-xs font-medium cursor-pointer ${
-                      active
-                        ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] shadow-xs'
-                        : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
-                    }`}
-                  >
-                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                    {t.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="pt-2 border-t pothi-divider flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--ink-muted)]">
-            <span>
-              {settings.larivaar
-                ? 'Larivaar active — tap or press Enter on any Tuk to peek Pad Ched word spacing.'
-                : `Rendered in clean Unicode Gurmukhi (${settings.fontFamily}) with rule-based phonetic romanization.`}
-            </span>
-            {settings.showTeeka && (
-              <span data-testid="teeka-status-note" className="text-[var(--accent-gold)] font-medium">
-                {teekaStatus === 'loading'
-                  ? 'Loading Public-Domain Teeka…'
-                  : teekaStatus === 'ready'
-                    ? 'Public-Domain Teeka DB active'
-                    : 'Public-Domain Teeka ready (built-in PD notes active; drop tatkhalsa_pothi_teeka_pd.sqlite in /data/ for full Teeka)'}
-              </span>
-            )}
-          </div>
-        </section>
-      )}
-
-      {/* Offline Tanpura & Local-Only Tatkhalsa Santhya Audio Bar (Media Session Wired) */}
-      <SanthyaAudioBar
-        contextTitle={resolved.headingEnglish}
-        tukCount={resolved.tuks.length}
-        activeTukIndex={activeTukIndex}
-        onActiveTukChange={setActiveTukIndex}
-        canAutoAdvanceNext={
-          target.mode === 'ang' &&
-          (resolved.activeAng ?? 1) < activeGranthMeta.maxAng
-        }
-        onAutoAdvanceNext={() => handleStepAng(1)}
-        onAutoAdvancePrev={
-          target.mode === 'ang' && (resolved.activeAng ?? 1) > 1
-            ? () => handleStepAng(-1)
-            : undefined
-        }
-      />
-
-      {/* Main Scripture Reading Surface: Windowed Infinite Ang Stream OR Single Baani/Shabad/Ardaas */}
-      {target.mode === 'ang' ? (
-        <div className="space-y-6">
-          {/* Top Sentinel & Manual Previous Ang Prepend Control */}
-          <div ref={topSentinelRef} className="flex justify-center">
-            {firstLoadedAng > 1 && (
-              <button
-                type="button"
-                data-testid="load-prev-ang-btn"
-                disabled={loadingEdge === 'prev'}
-                onClick={() => void prependPrevAng()}
-                className="inline-flex items-center gap-1.5 rounded-lg border pothi-divider pothi-surface px-4 py-2 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--accent-gold)] hover:text-[var(--ink-primary)] cursor-pointer min-h-[38px]"
-              >
-                <ChevronUp className="h-3.5 w-3.5 text-[var(--accent-gold)]" aria-hidden="true" />
-                {loadingEdge === 'prev'
-                  ? `Loading ${activeGranthMeta.unitLabel} ${firstLoadedAng - 1}…`
-                  : `Load Previous ${activeGranthMeta.unitLabel} (${firstLoadedAng - 1})`}
-              </button>
-            )}
-          </div>
-
-          {loadedAngs.map((angBlock, blockIdx) => {
-            const angQueueItem: QueueItem | null =
-              angBlock.tuks.length > 0
-                ? {
-                    id: `ang:${angBlock.granth}:${angBlock.ang}`,
-                    sourceType: 'shabad',
-                    sourceId: `ang-${angBlock.granth}-${angBlock.ang}`,
-                    titleGurmukhi: angBlock.headingGurmukhi,
-                    titleEnglish: angBlock.headingEnglish,
-                    subtitle: `${activeGranthMeta.shortName} · ${angBlock.unitLabel} ${angBlock.ang}`,
-                    granth: angBlock.granth,
-                    ang: angBlock.ang,
-                    tuks: angBlock.tuks,
-                  }
-                : null;
-            const angQueued = angQueueItem
-              ? queue.some((q) => q.id === angQueueItem.id)
-              : false;
-            const angBookmarkId = `ang:${angBlock.granth}:${angBlock.ang}`;
-            const angBookmarked = bookmarks.some((b) => b.id === angBookmarkId);
-
-            return (
-              <article
-                key={`${angBlock.granth}:${angBlock.ang}`}
-                data-ang-section="true"
-                data-ang-number={angBlock.ang}
-                data-ang-raag={angBlock.raag}
-                ref={(el) => {
-                  if (el) angSectionRefs.current.set(angBlock.ang, el);
-                  else angSectionRefs.current.delete(angBlock.ang);
-                }}
-                className="rounded-2xl border pothi-divider pothi-surface p-6 sm:p-10 space-y-6"
-              >
-                <header className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-5 border-b pothi-divider">
-                  <div className="space-y-1.5">
-                    <p className="text-xs text-[var(--ink-muted)]">
-                      {activeGranthMeta.fullName} · {angBlock.unitLabel} {angBlock.ang} of{' '}
-                      {angBlock.maxAng}
-                      {formatGranthSectionLabel(angBlock.granth, angBlock.raag, angBlock.ang)
-                        ? ` · ${formatGranthSectionLabel(angBlock.granth, angBlock.raag, angBlock.ang)}`
-                        : ''}
-                    </p>
-                    {blockIdx === 0 ? (
-                      <h1
-                        lang="pa"
-                        className={`${gurmukhiFontClass} text-2xl sm:text-3xl font-semibold text-[var(--ink-primary)]`}
-                      >
-                        {angBlock.headingGurmukhi}
-                      </h1>
-                    ) : (
-                      <h2
-                        lang="pa"
-                        className={`${gurmukhiFontClass} text-2xl sm:text-3xl font-semibold text-[var(--ink-primary)]`}
-                      >
-                        {angBlock.headingGurmukhi}
-                      </h2>
-                    )}
-                    <p className="text-sm font-medium text-[var(--ink-secondary)]">
-                      {angBlock.headingEnglish}
-                    </p>
-                    {angBlock.granth === 'sarbloh' && (
-                      <p className="inline-flex rounded-md border border-[var(--accent-gold)] bg-[var(--accent-gold-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-primary)]">
-                        Partial text available — 78 lines in Pothi database
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onToggleBookmark({
-                          id: angBookmarkId,
-                          kind: 'ang',
-                          titleGurmukhi: angBlock.headingGurmukhi,
-                          titleEnglish: angBlock.headingEnglish,
-                          subtitle: `${activeGranthMeta.shortName} · ${angBlock.unitLabel} ${angBlock.ang} of ${angBlock.maxAng} · ${angBlock.raag}`,
-                          granth: angBlock.granth,
-                          ang: angBlock.ang,
-                        })
-                      }
-                      aria-pressed={angBookmarked}
-                      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium cursor-pointer min-h-[40px] whitespace-nowrap ${
-                        angBookmarked
-                          ? 'border-[var(--accent-gold)] bg-[var(--accent-gold-soft)] text-[var(--ink-primary)]'
-                          : 'pothi-divider text-[var(--ink-secondary)] hover:border-[var(--accent-gold)] hover:text-[var(--ink-primary)]'
-                      }`}
-                    >
-                      <Bookmark
-                        className={`h-3.5 w-3.5 ${angBookmarked ? 'fill-[var(--accent-gold)] text-[var(--accent-gold)]' : ''}`}
-                        aria-hidden="true"
-                      />
-                      {angBookmarked ? 'Bookmarked' : 'Bookmark'}
-                    </button>
-
-                    {angQueueItem && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => onEnqueueCurrent(angQueueItem)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border pothi-divider px-3 py-2 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--accent-gold)] hover:text-[var(--ink-primary)] cursor-pointer min-h-[40px] whitespace-nowrap"
-                        >
-                          {angQueued ? (
-                            <>
-                              <Check className="h-3.5 w-3.5 text-[var(--accent-gold)]" aria-hidden="true" />
-                              In Queue
-                            </>
-                          ) : (
-                            <>
-                              <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-                              Add to Queue
-                            </>
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onLaunchPresenterWithItem(angQueueItem)}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-navy)] px-3.5 py-2 text-xs font-medium text-white dark:text-[#0B1220] hover:bg-[var(--accent-navy-hover)] cursor-pointer min-h-[40px] whitespace-nowrap"
-                        >
-                          <MonitorPlay className="h-3.5 w-3.5" aria-hidden="true" />
-                          Present
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </header>
-
-                {angBlock.tuks.length > 0 ? (
-                  <div className="divide-y pothi-divider">
-                    {angBlock.tuks.map((tuk, index) => (
-                      <div
-                        key={tuk.id}
-                        ref={(el) => {
-                          if (blockIdx === 0) tukRefs.current[index] = el;
-                        }}
-                      >
-                        <TukLine
-                          tuk={tuk}
-                          larivaar={settings.larivaar}
-                          showTransliteration={settings.showTransliteration}
-                          showTeeka={settings.showTeeka}
-                          showVishraam={settings.showVishraam}
-                          lineSpacing={settings.lineSpacing}
-                          teekaText={teekaByTukId[tuk.id]}
-                          fontFamily={settings.fontFamily}
-                          fontSize={settings.fontSize}
-                          highlighted={
-                            resolved.highlightTukId === tuk.id ||
-                            (blockIdx === 0 && activeTukIndex === index)
-                          }
-                        />
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="py-8 text-center space-y-4">
-                    <p className="font-display text-xl font-medium text-[var(--ink-primary)]">
-                      Sehaj Paath Bookmark Saved at {angBlock.unitLabel} {angBlock.ang}
-                    </p>
-                    <p className="text-sm text-[var(--ink-muted)] max-w-lg mx-auto">
-                      {angBlock.granth === 'sarbloh'
-                        ? 'The Pothi database currently holds only 78 Sri Guru Sarabloh Granth Sahib Ji lines in 2 sections — full Granth text is not yet in the database.'
-                        : 'Loading from the Pothi database… if this persists, the database could not be loaded on this device.'}
-                    </p>
-                  </div>
-                )}
-              </article>
-            );
-          })}
-
-          {/* Bottom Infinite Scroll Sentinel */}
-          <div ref={bottomSentinelRef} className="flex justify-center py-2">
-            {lastLoadedAng < activeGranthMeta.maxAng ? (
-              <button
-                type="button"
-                data-testid="load-next-ang-btn"
-                disabled={loadingEdge === 'next'}
-                onClick={() => void appendNextAng()}
-                className="rounded-lg border pothi-divider pothi-surface px-4 py-2 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--accent-gold)] hover:text-[var(--ink-primary)] cursor-pointer min-h-[38px]"
-              >
-                {loadingEdge === 'next'
-                  ? `Loading ${activeGranthMeta.unitLabel} ${lastLoadedAng + 1}…`
-                  : `Continue to ${activeGranthMeta.unitLabel} ${lastLoadedAng + 1}`}
-              </button>
-            ) : (
-              <p className="text-xs text-[var(--ink-muted)]">
-                End of {activeGranthMeta.fullName} ({activeGranthMeta.maxAng} {activeGranthMeta.unitLabel}s)
-              </p>
-            )}
+          {/* Offline Tanpura & Local Santhya Audio Bar */}
+          <div className="pt-2 border-t pothi-divider">
+            <SanthyaAudioBar
+              contextTitle={resolved.headingEnglish}
+              tukCount={resolved.tuks.length}
+              activeTukIndex={activeTukIndex}
+              onActiveTukChange={setActiveTukIndex}
+              canAutoAdvanceNext={
+                target.mode === 'ang' &&
+                (resolved.activeAng ?? 1) < activeGranthMeta.maxAng
+              }
+              onAutoAdvanceNext={() => handleStepAng(1)}
+              onAutoAdvancePrev={
+                target.mode === 'ang' && (resolved.activeAng ?? 1) > 1
+                  ? () => handleStepAng(-1)
+                  : undefined
+              }
+            />
           </div>
         </div>
-      ) : (
-        <article className="rounded-2xl border pothi-divider pothi-surface p-6 sm:p-10 space-y-6">
-          <header className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-5 border-b pothi-divider">
-            <div className="space-y-1.5">
-              <p className="text-xs text-[var(--ink-muted)]">{resolved.metaLine}</p>
-              <h1
-                lang="pa"
-                className={`${gurmukhiFontClass} text-2xl sm:text-3xl font-semibold text-[var(--ink-primary)]`}
-              >
-                {resolved.headingGurmukhi}
-              </h1>
-              <p className="text-sm font-medium text-[var(--ink-secondary)]">
-                {resolved.headingEnglish}
-              </p>
-            </div>
+      </div>
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
+      {/* Saved Bookmarks Quick Switcher Modal */}
+      {showBookmarksModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Saved Bookmarks"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowBookmarksModal(false);
+          }}
+        >
+          <div className="w-full max-w-md rounded-2xl border pothi-divider bg-[var(--surface-card)] p-5 space-y-4 shadow-xl">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-lg font-semibold text-[var(--ink-primary)]">
+                Saved Bookmarks ({bookmarks.length})
+              </h2>
               <button
                 type="button"
-                onClick={() => onToggleBookmark(resolved.bookmarkCandidate)}
-                aria-pressed={isBookmarked}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium cursor-pointer min-h-[40px] whitespace-nowrap ${
-                  isBookmarked
-                    ? 'border-[var(--accent-gold)] bg-[var(--accent-gold-soft)] text-[var(--ink-primary)]'
-                    : 'pothi-divider text-[var(--ink-secondary)] hover:border-[var(--accent-gold)] hover:text-[var(--ink-primary)]'
-                }`}
+                onClick={() => setShowBookmarksModal(false)}
+                aria-label="Close bookmarks dialog"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border pothi-divider text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
               >
-                <Bookmark
-                  className={`h-3.5 w-3.5 ${isBookmarked ? 'fill-[var(--accent-gold)] text-[var(--accent-gold)]' : ''}`}
-                  aria-hidden="true"
-                />
-                {isBookmarked ? 'Bookmarked' : 'Bookmark'}
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
-
-              {resolved.queueItem && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => onEnqueueCurrent(resolved.queueItem!)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border pothi-divider px-3 py-2 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--accent-gold)] hover:text-[var(--ink-primary)] cursor-pointer min-h-[40px] whitespace-nowrap"
-                  >
-                    {isQueued ? (
-                      <>
-                        <Check className="h-3.5 w-3.5 text-[var(--accent-gold)]" aria-hidden="true" />
-                        In Queue
-                      </>
-                    ) : (
-                      <>
-                        <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-                        Add to Queue
-                      </>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onLaunchPresenterWithItem(resolved.queueItem!)}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-navy)] px-3.5 py-2 text-xs font-medium text-white dark:text-[#0B1220] hover:bg-[var(--accent-navy-hover)] cursor-pointer min-h-[40px] whitespace-nowrap"
-                  >
-                    <MonitorPlay className="h-3.5 w-3.5" aria-hidden="true" />
-                    Present
-                  </button>
-                </>
-              )}
             </div>
-          </header>
-
-          {resolved.maryadaNote && (
-            <div className="rounded-xl border pothi-divider bg-[var(--surface-subtle)] px-4 py-3 text-xs leading-relaxed text-[var(--ink-secondary)]">
-              <strong className="font-semibold text-[var(--ink-primary)] mr-1.5">
-                Maryada Note:
-              </strong>
-              {resolved.maryadaNote}
-            </div>
-          )}
-
-          {target.mode === 'baani' && baniLoading && loadedBanis.length === 0 && (
-            <p className="py-8 text-center text-sm text-[var(--ink-muted)]">Loading full Baani from the Pothi database…</p>
-          )}
-          <div className="divide-y pothi-divider">
-            {(target.mode === 'baani' ? loadedBanis.flatMap((b) => b.tuks) : resolved.tuks).map((tuk, index) => (
-              <div
-                key={tuk.id}
-                ref={(el) => {
-                  tukRefs.current[index] = el;
-                }}
-              >
-                <TukLine
-                  tuk={tuk}
-                  larivaar={settings.larivaar}
-                  showTransliteration={settings.showTransliteration}
-                  showTeeka={settings.showTeeka}
-                  showVishraam={settings.showVishraam}
-                  lineSpacing={settings.lineSpacing}
-                  teekaText={teekaByTukId[tuk.id]}
-                  fontFamily={settings.fontFamily}
-                  fontSize={settings.fontSize}
-                  highlighted={
-                    resolved.highlightTukId === tuk.id || activeTukIndex === index
-                  }
-                />
+            {bookmarks.length === 0 ? (
+              <p className="text-xs text-[var(--ink-muted)]">
+                No saved bookmarks yet. Tap the Bookmark icon in the top bar on any Baani or Ang.
+              </p>
+            ) : (
+              <div className="max-h-72 overflow-y-auto space-y-2">
+                {bookmarks.map((bm) => (
+                  <button
+                    key={bm.id}
+                    type="button"
+                    onClick={() => {
+                      onOpenBookmark(bm);
+                      setShowBookmarksModal(false);
+                    }}
+                    className="w-full flex items-center justify-between gap-3 rounded-xl border pothi-divider bg-[var(--surface-subtle)]/60 px-3.5 py-2.5 text-left hover:border-[var(--accent-gold)] cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <p lang="pa" className={`${gurmukhiFontClass} text-sm font-medium text-[var(--ink-primary)] truncate`}>
+                        {bm.titleGurmukhi}
+                      </p>
+                      <p className="text-xs text-[var(--ink-muted)] truncate">
+                        {bm.titleEnglish}
+                      </p>
+                    </div>
+                  </button>
+                ))}
               </div>
-            ))}
+            )}
           </div>
-        </article>
-      )}
-
-      {target.mode === 'baani' && (
-        <div ref={baniSentinelRef} className="flex justify-center py-2">
-          <button type="button" disabled={baniLoading} onClick={() => void appendNextBani()}
-            className="rounded-lg border pothi-divider pothi-surface px-4 py-2 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--accent-gold)] cursor-pointer min-h-[38px]">
-            {baniLoading ? 'Loading…' : 'Continue to Next Baani'}
-          </button>
         </div>
       )}
 
@@ -1512,7 +1794,7 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
             if (e.target === e.currentTarget) setShowJumpModal(false);
           }}
         >
-          <div className="w-full max-w-md rounded-2xl border pothi-divider pothi-surface p-6 space-y-5 shadow-xl">
+          <div className="w-full max-w-md rounded-2xl border pothi-divider bg-[var(--surface-card)] p-6 space-y-5 shadow-xl">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2
@@ -1564,7 +1846,6 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
                 </div>
               </div>
             </form>
-
           </div>
         </div>
       )}

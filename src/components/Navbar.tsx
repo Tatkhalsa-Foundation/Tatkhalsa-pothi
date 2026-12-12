@@ -54,7 +54,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     <>
       {/* Desktop & Mobile Top Navigation Header */}
       <header className="sticky top-0 z-40 border-b pothi-divider bg-[var(--surface-card)]/95 backdrop-blur-md">
-        <div className="mx-auto flex h-12 md:h-16 max-w-7xl items-center justify-between gap-3 lg:gap-6 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-12 md:h-16 max-w-7xl items-center justify-between gap-2 lg:gap-6 px-3 sm:px-6 lg:px-8">
           {/* Left: Brand Title + 4 Primary Nav Links on Desktop */}
           <div className="flex items-center gap-6 lg:gap-8 min-w-0">
             <a
@@ -65,7 +65,8 @@ export const Navbar: React.FC<NavbarProps> = ({
               }}
               className="font-display text-base sm:text-lg md:text-xl font-semibold tracking-tight text-[var(--ink-primary)] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--accent-gold)]"
             >
-              Tatkhalsa Pothi Sahib
+              <span className="sm:hidden">Tatkhalsa Pothi</span>
+              <span className="hidden sm:inline">Tatkhalsa Pothi Sahib</span>
             </a>
 
             <nav
@@ -102,9 +103,11 @@ export const Navbar: React.FC<NavbarProps> = ({
             </nav>
           </div>
 
-          {/* Right: Compact Utilities (Simran, Presenter, Queue, Settings) */}
+          {/* Right: Compact Utilities (Mobile < 640px: ONLY Simran, Queue, Settings) */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <PWAInstallButton />
+            <div className="hidden sm:block">
+              <PWAInstallButton />
+            </div>
 
             <button
               type="button"
@@ -112,7 +115,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               aria-current={currentRoute === '/simran' ? 'page' : undefined}
               aria-label="Simran Counter"
               title="Simran Counter"
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-xs font-medium whitespace-nowrap shrink-0 min-h-[38px] md:min-h-[40px] cursor-pointer ${
+              className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-2 sm:px-2.5 py-2 text-xs font-medium whitespace-nowrap shrink-0 min-h-[38px] md:min-h-[40px] min-w-[38px] md:min-w-[40px] cursor-pointer ${
                 currentRoute === '/simran'
                   ? 'border-[var(--accent-gold)] bg-[var(--accent-gold-soft)] text-[var(--ink-primary)]'
                   : 'pothi-divider text-[var(--ink-secondary)] hover:border-[var(--accent-gold)] hover:text-[var(--ink-primary)]'
@@ -138,7 +141,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               data-testid="navbar-queue-btn"
               onClick={onOpenQueue}
               aria-label={`Open Shabad Queue (${queueCount} queued)`}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-navy)] px-3 py-2 text-xs sm:text-sm font-medium text-white dark:text-[#0B1220] hover:bg-[var(--accent-navy-hover)] whitespace-nowrap shrink-0 min-h-[38px] md:min-h-[40px] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-gold)]"
+              className="inline-flex items-center gap-1 sm:gap-1.5 rounded-lg bg-[var(--accent-navy)] px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-medium text-white dark:text-[#0B1220] hover:bg-[var(--accent-navy-hover)] whitespace-nowrap shrink-0 min-h-[38px] md:min-h-[40px] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-gold)]"
             >
               <Layers className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">Queue</span>
@@ -152,7 +155,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               aria-current={currentRoute === '/settings' ? 'page' : undefined}
               aria-label="Settings"
               title="Settings"
-              className={`inline-flex items-center justify-center rounded-lg border px-2.5 py-2 text-xs font-medium shrink-0 min-h-[38px] md:min-h-[40px] min-w-[38px] md:min-w-[40px] cursor-pointer ${
+              className={`inline-flex items-center justify-center rounded-lg border px-2 sm:px-2.5 py-2 text-xs font-medium shrink-0 min-h-[38px] md:min-h-[40px] min-w-[38px] md:min-w-[40px] cursor-pointer ${
                 currentRoute === '/settings'
                   ? 'border-[var(--accent-gold)] bg-[var(--accent-gold-soft)] text-[var(--ink-primary)]'
                   : 'pothi-divider text-[var(--ink-secondary)] hover:border-[var(--accent-gold)] hover:text-[var(--ink-primary)]'

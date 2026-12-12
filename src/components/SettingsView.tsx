@@ -1,14 +1,19 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  AlignCenter,
+  AlignLeft,
   BookMarked,
   Check,
+  ChevronDown,
   Download,
+  MonitorPlay,
   Moon,
   RotateCcw,
   ShieldCheck,
   Sun,
   Upload,
 } from 'lucide-react';
+import { PWAInstallButton } from './PWAInstallButton';
 import { SAMPARDAI_POTHIS } from '../data/sampardaiPothis';
 import type {
   BookmarkItem,
@@ -38,6 +43,7 @@ interface SettingsViewProps {
   customPothis: CustomPothi[];
   onImportBackup: (bundle: Partial<PothiBackupBundle>) => void;
   onResetDefaults: () => void;
+  onLaunchPresenter?: () => void;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
@@ -51,10 +57,34 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   customPothis,
   onImportBackup,
   onResetDefaults,
+  onLaunchPresenter,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const sampardaiDropdownRef = useRef<HTMLDivElement | null>(null);
   const [backupNotice, setBackupNotice] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [sampardaiOpen, setSampardaiOpen] = useState(false);
+
+  useEffect(() => {
+    if (!sampardaiOpen) return;
+    const onMouseDown = (e: MouseEvent) => {
+      if (
+        sampardaiDropdownRef.current &&
+        !sampardaiDropdownRef.current.contains(e.target as Node)
+      ) {
+        setSampardaiOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSampardaiOpen(false);
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onMouseDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [sampardaiOpen]);
 
   const activePothi = getPothiById(activePothiId);
   const gurmukhiFontClass =
@@ -139,11 +169,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <p
             lang="pa"
             className={`${gurmukhiFontClass} text-[var(--ink-primary)] ${
+              settings.textAlign === 'center' ? 'text-center' : 'text-left'
+            } ${
               settings.lineSpacing === 'compact'
-                ? 'leading-[1.55]'
+                ? 'leading-[1.6]'
                 : settings.lineSpacing === 'spacious'
-                  ? 'leading-[2.15]'
-                  : 'leading-[1.85]'
+                  ? 'leading-[2.2]'
+                  : 'leading-[1.9]'
             }`}
             style={{ fontSize: `${settings.fontSize}px` }}
           >
@@ -205,35 +237,71 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </div>
 
-        <div className="space-y-2">
-          <span className="block text-xs font-semibold text-[var(--ink-primary)]">
-            Line Spacing
-          </span>
-          <div className="grid grid-cols-3 gap-2">
-            {(
-              [
-                { id: 'compact', label: 'Compact' },
-                { id: 'comfortable', label: 'Comfortable' },
-                { id: 'spacious', label: 'Spacious' },
-              ] as Array<{ id: LineSpacingMode; label: string }>
-            ).map((opt) => {
-              const active = settings.lineSpacing === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => onUpdateSettings({ lineSpacing: opt.id })}
-                  className={`rounded-lg border px-3 py-2 text-xs font-medium cursor-pointer min-h-[40px] ${
-                    active
-                      ? 'border-[var(--accent-gold)] bg-[var(--accent-gold-soft)] text-[var(--ink-primary)]'
-                      : 'pothi-divider text-[var(--ink-secondary)] hover:border-[var(--accent-gold)]'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <span className="block text-xs font-semibold text-[var(--ink-primary)]">
+              Line Spacing
+            </span>
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                [
+                  { id: 'compact', label: 'Compact' },
+                  { id: 'comfortable', label: 'Comfortable' },
+                  { id: 'spacious', label: 'Spacious' },
+                ] as Array<{ id: LineSpacingMode; label: string }>
+              ).map((opt) => {
+                const active = settings.lineSpacing === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onUpdateSettings({ lineSpacing: opt.id })}
+                    className={`rounded-lg border px-3 py-2 text-xs font-medium cursor-pointer min-h-[40px] ${
+                      active
+                        ? 'border-[var(--accent-gold)] bg-[var(--accent-gold-soft)] text-[var(--ink-primary)]'
+                        : 'pothi-divider text-[var(--ink-secondary)] hover:border-[var(--accent-gold)]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <span className="block text-xs font-semibold text-[var(--ink-primary)]">
+              Pothi Alignment
+            </span>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                aria-pressed={settings.textAlign === 'center'}
+                onClick={() => onUpdateSettings({ textAlign: 'center' })}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium cursor-pointer min-h-[40px] ${
+                  settings.textAlign === 'center'
+                    ? 'border-[var(--accent-gold)] bg-[var(--accent-gold-soft)] text-[var(--ink-primary)]'
+                    : 'pothi-divider text-[var(--ink-secondary)] hover:border-[var(--accent-gold)]'
+                }`}
+              >
+                <AlignCenter className="h-3.5 w-3.5" aria-hidden="true" />
+                Centered (Pothi)
+              </button>
+              <button
+                type="button"
+                aria-pressed={settings.textAlign === 'left'}
+                onClick={() => onUpdateSettings({ textAlign: 'left' })}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium cursor-pointer min-h-[40px] ${
+                  settings.textAlign === 'left'
+                    ? 'border-[var(--accent-gold)] bg-[var(--accent-gold-soft)] text-[var(--ink-primary)]'
+                    : 'pothi-divider text-[var(--ink-secondary)] hover:border-[var(--accent-gold)]'
+                }`}
+              >
+                <AlignLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                Left-Aligned
+              </button>
+            </div>
           </div>
         </div>
 
@@ -416,6 +484,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </span>
           </button>
         </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t pothi-divider">
+          {onLaunchPresenter && (
+            <button
+              type="button"
+              onClick={onLaunchPresenter}
+              className="inline-flex items-center gap-1.5 rounded-xl border pothi-divider bg-[var(--surface-canvas)] px-4 py-2.5 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--accent-gold)] cursor-pointer min-h-[40px]"
+            >
+              <MonitorPlay className="h-4 w-4 text-[var(--accent-gold)]" aria-hidden="true" />
+              Open Presenter / OBS Overlay
+            </button>
+          )}
+          <PWAInstallButton />
+        </div>
       </section>
 
       {/* 4. Active Sampardai */}
@@ -438,21 +520,90 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           <ShieldCheck className="h-5 w-5 text-[var(--accent-gold)] shrink-0" aria-hidden="true" />
         </div>
 
-        <label htmlFor="settings-sampardai-select" className="sr-only">
-          Active Sampardai Tradition
-        </label>
-        <select
-          id="settings-sampardai-select"
-          value={activePothiId}
-          onChange={(e) => onSelectPothi(e.target.value)}
-          className="w-full rounded-xl border pothi-divider bg-[var(--surface-canvas)] px-4 py-3 text-sm font-medium text-[var(--ink-primary)] min-h-[44px]"
-        >
-          {SAMPARDAI_POTHIS.map((p) => (
-            <option key={p.id} value={p.id}>
-              {String(p.index).padStart(2, '0')}. {p.name} ({p.gurmukhiName})
-            </option>
-          ))}
-        </select>
+        <div ref={sampardaiDropdownRef} className="relative">
+          <span id="settings-sampardai-label" className="sr-only">
+            Active Sampardai Tradition
+          </span>
+          <button
+            id="settings-sampardai-select"
+            type="button"
+            data-testid="settings-sampardai-trigger"
+            aria-labelledby="settings-sampardai-heading settings-sampardai-label"
+            aria-haspopup="listbox"
+            aria-expanded={sampardaiOpen}
+            onClick={() => setSampardaiOpen((v) => !v)}
+            className="w-full flex items-center justify-between gap-3 rounded-xl border pothi-divider bg-[var(--surface-canvas)] px-4 py-3 text-left text-sm font-medium text-[var(--ink-primary)] hover:border-[var(--accent-gold)] cursor-pointer min-h-[48px] focus-visible:outline-2 focus-visible:outline-[var(--accent-gold)]"
+          >
+            <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 min-w-0">
+              <span className="font-mono-nums text-xs text-[var(--accent-gold)]">
+                {String(activePothi.index).padStart(2, '0')}.
+              </span>
+              <span className="font-semibold text-[var(--ink-primary)]">
+                {activePothi.name}
+              </span>
+              <span lang="pa" className="font-gurmukhi-noto text-base text-[var(--ink-secondary)]">
+                {activePothi.gurmukhiName}
+              </span>
+            </span>
+            <ChevronDown
+              className={`h-4 w-4 shrink-0 text-[var(--ink-muted)] transition-transform ${
+                sampardaiOpen ? 'rotate-180' : ''
+              }`}
+              aria-hidden="true"
+            />
+          </button>
+
+          {sampardaiOpen && (
+            <ul
+              role="listbox"
+              aria-labelledby="settings-sampardai-heading"
+              data-testid="settings-sampardai-listbox"
+              className="mt-2 max-h-72 overflow-y-auto rounded-xl border pothi-divider bg-[var(--surface-card)] shadow-xl divide-y pothi-divider z-20 relative"
+            >
+              {SAMPARDAI_POTHIS.map((p) => {
+                const selected = p.id === activePothiId;
+                return (
+                  <li key={p.id} role="presentation">
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={selected}
+                      onClick={() => {
+                        onSelectPothi(p.id);
+                        setSampardaiOpen(false);
+                      }}
+                      className={`w-full flex items-center justify-between gap-3 px-4 py-3 text-left cursor-pointer ${
+                        selected
+                          ? 'bg-[var(--accent-gold-soft)]/70'
+                          : 'hover:bg-[var(--surface-subtle)]/60'
+                      }`}
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                          <span className="font-mono-nums text-xs text-[var(--accent-gold)]">
+                            {String(p.index).padStart(2, '0')}.
+                          </span>
+                          <span className="text-sm font-medium text-[var(--ink-primary)]">
+                            {p.name}
+                          </span>
+                          <span lang="pa" className="font-gurmukhi-noto text-sm text-[var(--ink-secondary)]">
+                            {p.gurmukhiName}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[var(--ink-muted)] truncate">
+                          {p.lineage} · {p.region}
+                        </p>
+                      </div>
+                      {selected && (
+                        <Check className="h-4 w-4 shrink-0 text-[var(--accent-gold)]" aria-hidden="true" />
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
         <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
           {activePothi.maryadaSummary}
         </p>

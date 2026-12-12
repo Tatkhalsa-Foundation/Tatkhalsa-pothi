@@ -216,7 +216,7 @@ export const PresenterMode: React.FC<PresenterModeProps> = ({
   ]);
 
   const paletteClasses = obsOverlay
-    ? 'bg-transparent text-[#FAF5E8]'
+    ? 'obs-checkerboard text-[#FAF5E8]'
     : palette === 'obsidian'
       ? 'bg-[#08090c] text-[#f5efe2]'
       : palette === 'parchment'
@@ -240,14 +240,20 @@ export const PresenterMode: React.FC<PresenterModeProps> = ({
       className={`fixed inset-0 z-50 flex flex-col justify-between ${paletteClasses}`}
     >
       {/* Top Quiet Projection Header */}
-      <header className="flex items-center justify-between gap-4 px-6 py-4 opacity-90">
-        <div className="min-w-0">
+      <header className="flex items-center justify-between gap-4 px-6 py-4">
+        <div
+          className={`min-w-0 ${
+            obsOverlay
+              ? 'rounded-xl border border-white/15 bg-[#0B1220]/90 px-3.5 py-2 backdrop-blur-md text-[#FAF5E8]'
+              : 'opacity-90'
+          }`}
+        >
           <div className="flex items-center gap-2">
             <p className={`text-xs font-medium tracking-wider uppercase ${goldAccent}`}>
               Tatkhalsa Pothi Sahib · Presenter Mode
             </p>
             <span
-              className="inline-flex items-center gap-1 text-[11px] opacity-75"
+              className="inline-flex items-center gap-1 text-[11px] opacity-85"
               title="Open /pothi-present in another browser window to mirror slides live"
             >
               <Radio
@@ -257,7 +263,7 @@ export const PresenterMode: React.FC<PresenterModeProps> = ({
               {syncLinked ? 'Tab Synced' : 'Multi-Tab Sync Ready'}
             </span>
           </div>
-          <p className="text-xs opacity-75 truncate mt-0.5">
+          <p className="text-xs opacity-85 truncate mt-0.5">
             {activeItem.subtitle} · {activeItem.titleEnglish}
           </p>
         </div>

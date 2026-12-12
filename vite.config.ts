@@ -74,6 +74,7 @@ export default defineConfig({
         ],
       },
       workbox: {
+        cacheId: 'tatkhalsa-pothi-v4',
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,
@@ -86,7 +87,7 @@ export default defineConfig({
             urlPattern: /\/data\/.*\.(sqlite|wasm)$/i,
             handler: 'CacheFirst',
             options: {
-              cacheName: 'tatkhalsa-pothi-sqlite-cache',
+              cacheName: 'tatkhalsa-pothi-sqlite-cache-v2',
               expiration: {
                 maxEntries: 6,
                 maxAgeSeconds: 60 * 60 * 24 * 90,

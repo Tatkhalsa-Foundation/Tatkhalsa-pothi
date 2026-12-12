@@ -22,9 +22,9 @@ interface TukLineProps {
 }
 
 const SPACING_CLASSES: Record<LineSpacingMode, { article: string; text: string }> = {
-  compact: { article: 'py-3', text: 'leading-[1.55]' },
-  comfortable: { article: 'py-5', text: 'leading-[1.85]' },
-  spacious: { article: 'py-7', text: 'leading-[2.15]' },
+  compact: { article: 'py-3', text: 'leading-[1.6]' },
+  comfortable: { article: 'py-5', text: 'leading-[1.9]' },
+  spacious: { article: 'py-7', text: 'leading-[2.2]' },
 };
 
 export const TukLine: React.FC<TukLineProps> = ({
@@ -94,9 +94,9 @@ export const TukLine: React.FC<TukLineProps> = ({
       }
       onClick={isInteractive ? handleActivate : undefined}
       onKeyDown={isInteractive ? handleKeyDown : undefined}
-      className={`${spacing.article} border-b pothi-divider last:border-b-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-gold)] ${
+      className={`${spacing.article} border-b border-[var(--border-hairline)]/45 last:border-b-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-gold)] ${
         highlighted || peekPadChed
-          ? 'bg-[var(--accent-gold-soft)] -mx-4 px-4 rounded-xl border-transparent'
+          ? 'bg-[var(--accent-gold-soft)] -mx-3 sm:-mx-4 px-3 sm:px-4 rounded-xl border-transparent'
           : ''
       } ${centered ? 'text-center' : 'text-left'} ${
         isInteractive ? 'cursor-pointer select-text' : ''
@@ -105,7 +105,7 @@ export const TukLine: React.FC<TukLineProps> = ({
       <p
         lang="pa"
         data-testid="tuk-gurmukhi"
-        className={`${gurmukhiFontClass} ${renderLarivaar ? 'larivaar-mode break-normal' : 'break-words'} ${spacing.text} text-[var(--ink-primary)]`}
+        className={`${gurmukhiFontClass} font-semibold ${renderLarivaar ? 'larivaar-mode break-normal' : 'break-words'} ${spacing.text} text-[var(--ink-primary)]`}
         style={{ fontSize: `${fontSize}px` }}
       >
         {renderLarivaar ? (
@@ -117,13 +117,21 @@ export const TukLine: React.FC<TukLineProps> = ({
           ))
         ) : vishraamTokens ? (
           vishraamTokens.map((tok, idx) => {
-            const isDandaPause = tok.word === '॥' || tok.word === '।';
-            const cls =
-              tok.vishraamType === 'primary' || isDandaPause
-                ? 'text-[var(--accent-gold)] font-semibold'
-                : tok.vishraamType === 'secondary'
-                  ? 'text-emerald-700 dark:text-emerald-300 underline decoration-dotted underline-offset-4'
-                  : '';
+            const isPrimaryPause =
+              tok.vishraamType === 'primary' ||
+              tok.word.includes('॥') ||
+              tok.word.includes('।');
+            const isSecondaryPause =
+              !isPrimaryPause &&
+              (tok.vishraamType === 'secondary' ||
+                tok.word.includes(';') ||
+                tok.word.includes(',') ||
+                tok.word === 'ਰਹਾਉ');
+            const cls = isPrimaryPause
+              ? 'text-amber-700 dark:text-[#e0be4c] font-bold'
+              : isSecondaryPause
+                ? 'text-[#9B2C2C] dark:text-rose-400 font-bold'
+                : '';
             return (
               <React.Fragment key={`${tuk.id}-vt-${idx}`}>
                 {idx > 0 ? ' ' : ''}
@@ -147,8 +155,8 @@ export const TukLine: React.FC<TukLineProps> = ({
 
       {showTransliteration && phoneticRoman && (
         <p
-          className={`mt-2.5 text-[15px] leading-relaxed text-[var(--accent-gold)] ${
-            centered ? 'mx-auto max-w-3xl' : 'max-w-3xl'
+          className={`mt-2 text-sm sm:text-[15px] leading-relaxed text-[var(--accent-gold)] ${
+            centered ? 'mx-auto max-w-2xl' : 'max-w-3xl'
           }`}
         >
           {phoneticRoman}
@@ -157,8 +165,8 @@ export const TukLine: React.FC<TukLineProps> = ({
 
       {tuk.inHouseTranslation && (
         <p
-          className={`mt-1.5 text-[15px] leading-relaxed text-[var(--ink-secondary)] ${
-            centered ? 'mx-auto max-w-3xl' : 'max-w-3xl'
+          className={`mt-1.5 text-sm sm:text-[15px] leading-relaxed text-[var(--ink-secondary)] ${
+            centered ? 'mx-auto max-w-2xl' : 'max-w-3xl'
           }`}
         >
           {tuk.inHouseTranslation}
@@ -168,12 +176,12 @@ export const TukLine: React.FC<TukLineProps> = ({
       {showTeeka && resolvedTeeka && (
         <div
           data-testid="tuk-teeka"
-          className={`mt-3 pt-2.5 border-t pothi-divider text-sm leading-relaxed text-[var(--ink-muted)] ${
-            centered ? 'mx-auto max-w-3xl' : 'max-w-3xl'
+          className={`mt-2.5 pt-2 border-t border-[var(--border-hairline)]/45 text-xs sm:text-sm leading-relaxed text-[var(--ink-muted)] ${
+            centered ? 'mx-auto max-w-2xl text-center' : 'max-w-3xl text-left'
           }`}
         >
-          <span className="font-semibold text-[var(--ink-secondary)] mr-2">
-            Public-Domain Teeka / Arth:
+          <span className="font-semibold text-[var(--ink-secondary)] mr-1.5">
+            Teeka / Arth (PD):
           </span>
           <span lang="pa" className={gurmukhiFontClass}>
             {resolvedTeeka}

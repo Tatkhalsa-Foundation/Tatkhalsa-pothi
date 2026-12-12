@@ -201,11 +201,12 @@ test('reader defaults keep Phonetic and Teeka OFF and stats/backup helpers persi
     recordAngReadStats,
   } = await import('./pothiCoreState');
 
-  // Gurmukhi-only default requirement
+  // Gurmukhi-only default requirement (Phonetic & Teeka OFF; Vishraam & Centered ON)
   assert.equal(DEFAULT_READER_SETTINGS.showTransliteration, false);
   assert.equal(DEFAULT_READER_SETTINGS.showTeeka, false);
-  assert.equal(DEFAULT_READER_SETTINGS.showVishraam, false);
+  assert.equal(DEFAULT_READER_SETTINGS.showVishraam, true);
   assert.equal(DEFAULT_READER_SETTINGS.lineSpacing, 'comfortable');
+  assert.equal(DEFAULT_READER_SETTINGS.textAlign, 'center');
 
   let stats = { ...DEFAULT_SEHAJ_STATS };
   stats = recordAngReadStats(stats, 'sggs', 1, '2026-12-10');

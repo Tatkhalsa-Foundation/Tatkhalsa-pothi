@@ -25,6 +25,8 @@ export interface SimranState {
 
 export type LineSpacingMode = 'compact' | 'comfortable' | 'spacious';
 
+export type TextAlignMode = 'center' | 'left';
+
 export type AppRoute =
   | '/'
   | '/pothis'
@@ -137,6 +139,7 @@ export interface ReaderSettings {
   fontFamily: GurmukhiFont;
   fontSize: number;
   lineSpacing: LineSpacingMode;
+  textAlign: TextAlignMode;
   theme: ThemeMode;
   /** Keep screen awake via Wake Lock API during reading/presentation */
   keepScreenAwake: boolean;

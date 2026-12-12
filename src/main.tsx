@@ -48,13 +48,21 @@ window.addEventListener(
 
 // Defer PWA service worker registration and legacy cache cleanup until after initial load/LCP
 if (typeof window !== 'undefined') {
+  const SW_CACHE_VERSION = 'tatkhalsa-pothi-v4';
+  const SW_RELOAD_GUARD_KEY = 'pothi_sw_reloaded_v4';
+
   const registerDeferredPWA = () => {
     if ('caches' in window) {
       window.caches
         .keys()
         .then((keys) => {
           keys
-            .filter((k) => k.startsWith('tatkhalsa-pwa-') || k.startsWith('tatkhalsa-gurbani-db-'))
+            .filter(
+              (k) =>
+                k.startsWith('tatkhalsa-pwa-') ||
+                k.startsWith('tatkhalsa-gurbani-db-') ||
+                (k.startsWith('workbox-precache-') && !k.includes(SW_CACHE_VERSION)),
+            )
             .forEach((k) => {
               window.caches.delete(k).catch(() => {});
             });
@@ -63,10 +71,25 @@ if (typeof window !== 'undefined') {
     }
 
     if ('serviceWorker' in navigator) {
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController) return;
+        try {
+          if (window.sessionStorage.getItem(SW_RELOAD_GUARD_KEY)) return;
+          window.sessionStorage.setItem(SW_RELOAD_GUARD_KEY, '1');
+        } catch {
+          // ignore storage errors
+        }
+        window.location.reload();
+      });
+
       import('virtual:pwa-register')
         .then(({ registerSW }) => {
           registerSW({
             immediate: true,
+            onRegisteredSW(_swUrl, registration) {
+              registration?.update().catch(() => {});
+            },
             onRegisterError() {
               // Non-fatal in preview iframes or restricted environments
             },

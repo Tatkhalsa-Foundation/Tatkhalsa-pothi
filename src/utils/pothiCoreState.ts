@@ -10,6 +10,7 @@ import type {
   ReaderSettings,
   SehajPaathProgress,
   SehajStats,
+  TextAlignMode,
   ThemeMode,
 } from '../types/pothi';
 
@@ -33,10 +34,11 @@ export const DEFAULT_READER_SETTINGS: ReaderSettings = {
   larivaar: false,
   showTransliteration: false,
   showTeeka: false,
-  showVishraam: false,
+  showVishraam: true,
   fontFamily: 'Noto Sans Gurmukhi',
   fontSize: 28,
   lineSpacing: 'comfortable',
+  textAlign: 'center',
   theme: 'parchment',
   keepScreenAwake: false,
   paathExitGuard: true,
@@ -65,6 +67,7 @@ export function sanitizeReaderSettings(
     merged.lineSpacing === 'spacious'
       ? merged.lineSpacing
       : 'comfortable';
+  const textAlign: TextAlignMode = merged.textAlign === 'left' ? 'left' : 'center';
   const fontSize =
     typeof merged.fontSize === 'number' && Number.isFinite(merged.fontSize)
       ? Math.max(18, Math.min(48, Math.round(merged.fontSize)))
@@ -78,6 +81,7 @@ export function sanitizeReaderSettings(
     fontFamily,
     fontSize,
     lineSpacing,
+    textAlign,
     theme,
     keepScreenAwake: Boolean(merged.keepScreenAwake),
     paathExitGuard:

@@ -684,10 +684,11 @@ export const App: React.FC = () => {
   );
 
   const isPresenterRoute = route === '/pothi-present';
+  const isImmersiveReaderRoute = route === '/reader' || route === '/sehaj-paath';
 
   return (
     <div className="min-h-screen flex flex-col bg-[var(--surface-canvas)] text-[var(--ink-primary)]">
-      {!isPresenterRoute && (
+      {!isPresenterRoute && !isImmersiveReaderRoute && (
         <>
           <Navbar
             currentRoute={route}
@@ -712,6 +713,7 @@ export const App: React.FC = () => {
         </Suspense>
       ) : (
         <>
+          {isImmersiveReaderRoute && <OfflineIndicator />}
           <main className="flex-1">
             {route === '/' && (
               <HomeVault
@@ -771,7 +773,7 @@ export const App: React.FC = () => {
               </Suspense>
             )}
 
-            {(route === '/reader' || route === '/sehaj-paath') && (
+            {isImmersiveReaderRoute && (
               <Suspense fallback={<RouteLoadingFallback />}>
                 <ScriptureReader
                   target={readerTarget}
@@ -788,6 +790,15 @@ export const App: React.FC = () => {
                   bookmarks={bookmarks}
                   onToggleBookmark={handleToggleBookmark}
                   onOpenBookmark={handleOpenSavedItem}
+                  onBack={() => {
+                    if (window.history.length > 1) {
+                      window.history.back();
+                    } else {
+                      navigate('/');
+                    }
+                  }}
+                  onNavigate={navigate}
+                  onOpenQueue={() => setQueueOpen(true)}
                 />
               </Suspense>
             )}
@@ -815,12 +826,13 @@ export const App: React.FC = () => {
                   customPothis={customPothis}
                   onImportBackup={handleImportBackup}
                   onResetDefaults={handleResetDefaults}
+                  onLaunchPresenter={() => navigate('/pothi-present')}
                 />
               </Suspense>
             )}
           </main>
 
-          <Footer onNavigate={navigate} />
+          {!isImmersiveReaderRoute && <Footer onNavigate={navigate} />}
         </>
       )}
 
