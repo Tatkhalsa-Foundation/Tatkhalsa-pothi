@@ -1,15 +1,27 @@
-import { GRANTH_CATALOG, getRaagForSggsAng } from '../data/gurbaniCorpus';
+import { GRANTH_CATALOG, SGGS_RAAG_SECTIONS, getRaagForSggsAng } from '../data/gurbaniCorpus';
 import type { GranthId, MukhvaakGranthTab, MukhvaakSession, SearchResult } from '../types/pothi';
 import type { DirectAngTarget } from './gurbaniSearch';
 import type {
   AngPayload,
+  AuthorCatalogEntry,
   BaniPayload,
+  CatalogMetaPayload,
   MukhvaakPayload,
   PothiWorkerRequest,
   PothiWorkerResponse,
+  RaagCatalogEntry,
+  RandomShabadPayload,
 } from '../workers/pothiSqlite.worker';
 
-export type { AngPayload, BaniPayload, MukhvaakPayload };
+export type {
+  AngPayload,
+  AuthorCatalogEntry,
+  BaniPayload,
+  CatalogMetaPayload,
+  MukhvaakPayload,
+  RaagCatalogEntry,
+  RandomShabadPayload,
+};
 
 export interface WorkerSearchOutcome {
   results: SearchResult[];
@@ -18,6 +30,7 @@ export interface WorkerSearchOutcome {
   usedWorker: boolean;
   indexedShabads: number;
   indexedTuks: number;
+  corpusSource: 'sqlite' | 'bundled';
 }
 
 function emptyAng(granth: GranthId, requestedAng: number): AngPayload {
@@ -30,6 +43,21 @@ function emptyAng(granth: GranthId, requestedAng: number): AngPayload {
     headingEnglish: `${meta.shortName} — ${meta.unitLabel} ${ang}`,
     raag: sggsSection ? sggsSection.raag : meta.shortName,
     author: meta.fullName, tuks: [], source: 'bundled',
+  };
+}
+
+function fallbackCatalogMeta(): CatalogMetaPayload {
+  return {
+    raags: SGGS_RAAG_SECTIONS.map((s, idx) => ({
+      id: `sggs-raag-${idx + 1}`,
+      nameEnglish: s.raag,
+      nameGurmukhi: s.gurmukhi,
+      granth: 'sggs',
+      startAng: s.start,
+      endAng: s.end,
+    })),
+    authors: [],
+    source: 'bundled',
   };
 }
 
@@ -100,11 +128,12 @@ class PothiCorpusClient {
     const res = await this.request({ type: 'search', query, granthFilter },
       (requestId) => ({ type: 'search', requestId, results: [], directAng: null, elapsedMs: 0, indexedShabads: 0, indexedTuks: 0, corpusSource: 'bundled' as const }));
     if (res.type !== 'search') {
-      return { results: [], directAng: null, elapsedMs: 0, usedWorker: false, indexedShabads: 0, indexedTuks: 0 };
+      return { results: [], directAng: null, elapsedMs: 0, usedWorker: false, indexedShabads: 0, indexedTuks: 0, corpusSource: 'bundled' };
     }
     return {
       results: res.results, directAng: res.directAng, elapsedMs: res.elapsedMs,
       usedWorker: true, indexedShabads: res.indexedShabads, indexedTuks: res.indexedTuks,
+      corpusSource: res.corpusSource,
     };
   }
 
@@ -112,6 +141,18 @@ class PothiCorpusClient {
     const res = await this.request({ type: 'getMukhvaak', granth, session, dateKey, drawOffset },
       (requestId) => ({ type: 'getMukhvaak', requestId, payload: null }));
     return res.type === 'getMukhvaak' ? res.payload : null;
+  }
+
+  public async getCatalogMeta(): Promise<CatalogMetaPayload> {
+    const res = await this.request({ type: 'getCatalogMeta' },
+      (requestId) => ({ type: 'getCatalogMeta', requestId, payload: fallbackCatalogMeta() }));
+    return res.type === 'getCatalogMeta' ? res.payload : fallbackCatalogMeta();
+  }
+
+  public async getRandomShabad(seed: number, granthFilter: GranthId | 'all' = 'all'): Promise<RandomShabadPayload | null> {
+    const res = await this.request({ type: 'getRandomShabad', seed, granthFilter },
+      (requestId) => ({ type: 'getRandomShabad', requestId, payload: null }));
+    return res.type === 'getRandomShabad' ? res.payload : null;
   }
 }
 

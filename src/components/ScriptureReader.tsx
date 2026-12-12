@@ -15,12 +15,14 @@ import {
   Check,
   ChevronUp,
   Compass,
+  Flame,
   Layers,
   MonitorPlay,
   Moon,
   ShieldAlert,
   SlidersHorizontal,
   Sun,
+  Trophy,
   X,
 } from 'lucide-react';
 import { FULL_SEARCH_CORPUS } from '../data/fullSearchCorpus';
@@ -33,18 +35,21 @@ import type {
   BookmarkItem,
   GranthId,
   GurmukhiFont,
+  LineSpacingMode,
   QueueItem,
   ReaderSettings,
   ReaderTarget,
   SehajPaathProgress,
+  SehajStats,
   ThemeMode,
   Tuk,
 } from '../types/pothi';
+import { formatGranthSectionLabel } from '../utils/gurbaniSearch';
 import {
   type AngPayload,
   pothiCorpusClient,
 } from '../utils/pothiCorpusClient';
-import { getBaniSequenceForPothi, getPothiById, resolveBaaniForPothi } from '../utils/pothiState';
+import { DEFAULT_SEHAJ_STATS, getBaniSequenceForPothi, getPothiById, resolveBaaniForPothi } from '../utils/pothiState';
 import { SanthyaAudioBar } from './SanthyaAudioBar';
 import { TukLine } from './TukLine';
 
@@ -52,7 +57,9 @@ interface ScriptureReaderProps {
   target: ReaderTarget;
   onChangeTarget: (next: ReaderTarget) => void;
   sehajProgress: SehajPaathProgress;
+  sehajStats?: SehajStats;
   onUpdateSehajAng: (granth: GranthId, ang: number) => void;
+  onRecordAngRead?: (granth: GranthId, ang: number) => void;
   settings: ReaderSettings;
   onUpdateSettings: (patch: Partial<ReaderSettings>) => void;
   queue: QueueItem[];
@@ -117,7 +124,9 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
   target,
   onChangeTarget,
   sehajProgress,
+  sehajStats = DEFAULT_SEHAJ_STATS,
   onUpdateSehajAng,
+  onRecordAngRead,
   settings,
   onUpdateSettings,
   queue,
@@ -298,12 +307,13 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
       });
       setVisibleAng(payload.ang);
       setVisibleRaag(payload.raag);
+      onRecordAngRead?.(payload.granth, payload.ang);
     });
 
     return () => {
       cancelled = true;
     };
-  }, [target.mode, targetGranth, targetAng]);
+  }, [target.mode, targetGranth, targetAng, onRecordAngRead]);
 
   // Preserve viewport scroll position seamlessly after prepending Ang - 1
   useLayoutEffect(() => {
@@ -428,6 +438,7 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
           setVisibleAng(parsedAng);
           if (raagAttr) setVisibleRaag(raagAttr);
           onUpdateSehajAng(granth, parsedAng);
+          onRecordAngRead?.(granth, parsedAng);
         }
       },
       { rootMargin: '-20% 0px -55% 0px', threshold: [0, 0.1, 0.35, 0.6] },
@@ -435,7 +446,7 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
 
     angSectionRefs.current.forEach((node) => observer.observe(node));
     return () => observer.disconnect();
-  }, [target, loadedAngs, onUpdateSehajAng]);
+  }, [target, loadedAngs, onUpdateSehajAng, onRecordAngRead]);
 
   // Resolve active non-Ang reading content (or summary metadata for Ang mode)
   const resolved = useMemo(() => {
@@ -700,14 +711,14 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
                 ? `${activeGranthMeta.unitLabel} ${resolved.activeAng} / ${activeGranthMeta.maxAng}`
                 : resolved.headingEnglish}
             </span>
-            {resolved.activeRaag && (
+            {formatGranthSectionLabel(resolved.activeGranth, resolved.activeRaag, resolved.activeAng) && (
               <>
                 <span aria-hidden="true" className="hidden sm:inline text-[var(--border-strong)]">·</span>
                 <span
                   data-testid="sticky-raag-label"
                   className="hidden sm:inline text-xs text-[var(--ink-muted)] truncate max-w-[240px]"
                 >
-                  {resolved.activeRaag}
+                  {formatGranthSectionLabel(resolved.activeGranth, resolved.activeRaag, resolved.activeAng)}
                 </span>
               </>
             )}
@@ -751,6 +762,41 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
           </div>
         </div>
       </div>
+
+      {/* 3-Card Local Sehaj Paath Progress Stats */}
+      <section
+        aria-label="Sehaj Paath Progress Summary"
+        data-testid="sehaj-stats-header"
+        className="grid grid-cols-3 gap-3"
+      >
+        <div className="rounded-xl border pothi-divider pothi-surface px-4 py-3 flex items-center gap-3">
+          <Flame className="h-4 w-4 text-[var(--accent-gold)] shrink-0 hidden sm:block" aria-hidden="true" />
+          <div className="min-w-0">
+            <p className="text-[11px] text-[var(--ink-muted)] truncate">Day Streak</p>
+            <p className="font-mono-nums text-lg font-semibold text-[var(--ink-primary)]">
+              {sehajStats.streakDays} {sehajStats.streakDays === 1 ? 'Day' : 'Days'}
+            </p>
+          </div>
+        </div>
+        <div className="rounded-xl border pothi-divider pothi-surface px-4 py-3 flex items-center gap-3">
+          <BookOpenText className="h-4 w-4 text-[var(--accent-gold)] shrink-0 hidden sm:block" aria-hidden="true" />
+          <div className="min-w-0">
+            <p className="text-[11px] text-[var(--ink-muted)] truncate">Total Angs Read</p>
+            <p className="font-mono-nums text-lg font-semibold text-[var(--ink-primary)]">
+              {sehajStats.totalAngsRead}
+            </p>
+          </div>
+        </div>
+        <div className="rounded-xl border pothi-divider pothi-surface px-4 py-3 flex items-center gap-3">
+          <Trophy className="h-4 w-4 text-[var(--accent-gold)] shrink-0 hidden sm:block" aria-hidden="true" />
+          <div className="min-w-0">
+            <p className="text-[11px] text-[var(--ink-muted)] truncate">Completed Paaths</p>
+            <p className="font-mono-nums text-lg font-semibold text-[var(--ink-primary)]">
+              {sehajStats.completedPaaths}
+            </p>
+          </div>
+        </div>
+      </section>
 
       {/* Granth Switcher & Independent Sehaj Paath Ang Stepper */}
       <section
@@ -862,19 +908,30 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
           </div>
 
           <form onSubmit={handleJumpSubmit} className="flex items-center gap-2">
-            <label htmlFor="reader-ang-jump" className="sr-only">
-              Jump to Ang number
-            </label>
-            <input
-              id="reader-ang-jump"
-              type="number"
-              min={1}
-              max={activeGranthMeta.maxAng}
-              value={angInput}
-              onChange={(e) => setAngInput(e.target.value)}
-              placeholder={`Go to ${activeGranthMeta.unitLabel}...`}
-              className="w-40 rounded-lg border pothi-divider bg-[var(--surface-canvas)] px-2.5 py-2 text-xs font-mono-nums text-[var(--ink-primary)] min-h-[38px]"
-            />
+            <div className="relative flex items-center">
+              <label htmlFor="reader-ang-jump" className="sr-only">
+                Jump to Ang number
+              </label>
+              <input
+                id="reader-ang-jump"
+                type="text"
+                inputMode="numeric"
+                value={angInput}
+                onChange={(e) => setAngInput(e.target.value.replace(/[^\d]/g, ''))}
+                placeholder={`Go to ${activeGranthMeta.unitLabel}...`}
+                className="w-40 sm:w-44 rounded-lg border pothi-divider bg-[var(--surface-canvas)] pl-3 pr-8 py-2 text-xs font-mono-nums text-[var(--ink-primary)] min-h-[38px]"
+              />
+              {angInput && (
+                <button
+                  type="button"
+                  onClick={() => setAngInput('')}
+                  aria-label="Clear Ang number"
+                  className="absolute right-1.5 inline-flex h-6 w-6 items-center justify-center rounded text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
             <button
               type="submit"
               className="rounded-lg border pothi-divider bg-[var(--surface-subtle)] px-3 py-2 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--accent-gold)] cursor-pointer min-h-[38px]"
@@ -941,6 +998,19 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
 
             <button
               type="button"
+              aria-pressed={settings.showVishraam}
+              onClick={() => onUpdateSettings({ showVishraam: !settings.showVishraam })}
+              className={`rounded-lg border px-3 py-2 text-xs font-medium cursor-pointer min-h-[38px] ${
+                settings.showVishraam
+                  ? 'border-[var(--accent-gold)] bg-[var(--accent-gold-soft)] text-[var(--accent-gold)]'
+                  : 'pothi-divider text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+              }`}
+            >
+              Vishraam: {settings.showVishraam ? 'On' : 'Off'}
+            </button>
+
+            <button
+              type="button"
               aria-pressed={settings.paathExitGuard}
               onClick={() =>
                 onUpdateSettings({
@@ -957,6 +1027,24 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
               <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
               Exit Guard: {settings.paathExitGuard ? 'On' : 'Off'}
             </button>
+
+            <div className="flex items-center gap-1 rounded-lg border pothi-divider bg-[var(--surface-subtle)] p-0.5 ml-auto">
+              {(['compact', 'comfortable', 'spacious'] as LineSpacingMode[]).map((sp) => (
+                <button
+                  key={sp}
+                  type="button"
+                  aria-pressed={settings.lineSpacing === sp}
+                  onClick={() => onUpdateSettings({ lineSpacing: sp })}
+                  className={`rounded-md px-2 py-1 text-[11px] font-medium capitalize cursor-pointer ${
+                    settings.lineSpacing === sp
+                      ? 'bg-[var(--surface-card)] text-[var(--ink-primary)] shadow-xs'
+                      : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
+                  }`}
+                >
+                  {sp}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-3 border-t pothi-divider items-center">
@@ -1143,7 +1231,10 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
                   <div className="space-y-1.5">
                     <p className="text-xs text-[var(--ink-muted)]">
                       {activeGranthMeta.fullName} · {angBlock.unitLabel} {angBlock.ang} of{' '}
-                      {angBlock.maxAng} · {angBlock.raag}
+                      {angBlock.maxAng}
+                      {formatGranthSectionLabel(angBlock.granth, angBlock.raag, angBlock.ang)
+                        ? ` · ${formatGranthSectionLabel(angBlock.granth, angBlock.raag, angBlock.ang)}`
+                        : ''}
                     </p>
                     {blockIdx === 0 ? (
                       <h1
@@ -1244,6 +1335,8 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
                           larivaar={settings.larivaar}
                           showTransliteration={settings.showTransliteration}
                           showTeeka={settings.showTeeka}
+                          showVishraam={settings.showVishraam}
+                          lineSpacing={settings.lineSpacing}
                           teekaText={teekaByTukId[tuk.id]}
                           fontFamily={settings.fontFamily}
                           fontSize={settings.fontSize}
@@ -1383,6 +1476,8 @@ export const ScriptureReader: React.FC<ScriptureReaderProps> = ({
                   larivaar={settings.larivaar}
                   showTransliteration={settings.showTransliteration}
                   showTeeka={settings.showTeeka}
+                  showVishraam={settings.showVishraam}
+                  lineSpacing={settings.lineSpacing}
                   teekaText={teekaByTukId[tuk.id]}
                   fontFamily={settings.fontFamily}
                   fontSize={settings.fontSize}

@@ -5,9 +5,11 @@ import { GURBANI_CORPUS } from '../data/gurbaniCorpus';
 import {
   extractGurmukhiFirstLetters,
   extractRomanFirstLetters,
+  formatGranthSectionLabel,
   parseDirectAngQuery,
   searchCorpus,
   toLarivaar,
+  toLarivaarWords,
   tokenizeWithVishraam,
   transliterateGurmukhi,
 } from './gurbaniSearch';
@@ -46,11 +48,22 @@ test('extractRomanFirstLetters extracts Latin word initials cleanly', () => {
   );
 });
 
-test('toLarivaar joins words into continuous script', () => {
+test('toLarivaar joins words into continuous script and toLarivaarWords preserves word boundaries', () => {
   assert.equal(
     toLarivaar('ਆਦਿ ਸਚੁ ਜੁਗਾਦਿ ਸਚੁ ॥'),
     'ਆਦਿਸਚੁਜੁਗਾਦਿਸਚੁ॥',
   );
+  assert.deepEqual(
+    toLarivaarWords('ਆਦਿ ਸਚੁ ਜੁਗਾਦਿ ਸਚੁ ॥'),
+    ['ਆਦਿ', 'ਸਚੁ', 'ਜੁਗਾਦਿ', 'ਸਚੁ', '॥'],
+  );
+});
+
+test('formatGranthSectionLabel suppresses Vaar 0 metadata on Bhai Gurdas Ji Vaaran', () => {
+  assert.equal(formatGranthSectionLabel('bgv', 'Vaar 0', 1), 'Vaar 1');
+  assert.equal(formatGranthSectionLabel('bgv', 'Vaar 0 · Kabitt', 41), 'Kabitt');
+  assert.equal(formatGranthSectionLabel('bgv', '', 3), 'Vaar 3');
+  assert.equal(formatGranthSectionLabel('sggs', 'Raag Gauri', 262), 'Raag Gauri');
 });
 
 test('tokenizeWithVishraam supports optional future in-house Vishraam marks without bundled copied data', () => {

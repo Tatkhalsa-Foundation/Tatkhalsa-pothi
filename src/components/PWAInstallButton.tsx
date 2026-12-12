@@ -103,18 +103,22 @@ export const OfflineIndicator: React.FC = () => {
       role="status"
       aria-live="polite"
       data-testid="offline-mode-toast"
-      className="fixed bottom-16 md:bottom-4 left-4 z-50 flex items-center gap-2 rounded-lg border border-amber-500/40 bg-[#0B1220] pl-3.5 pr-2 py-2 text-xs font-medium text-amber-200 shadow-lg"
+      className="border-b border-amber-500/30 bg-[#0B1220] px-4 py-2 text-xs font-medium text-amber-200"
     >
-      <WifiOff className="h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
-      <span>Offline Mode — Cached Sundar Gutka &amp; Pothi Corpus Active</span>
-      <button
-        type="button"
-        onClick={() => setDismissed(true)}
-        aria-label="Dismiss offline mode notice"
-        className="ml-1 inline-flex h-6 w-6 items-center justify-center rounded-md text-amber-200/80 hover:bg-white/10 hover:text-amber-100 cursor-pointer"
-      >
-        <X className="h-3.5 w-3.5" aria-hidden="true" />
-      </button>
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
+        <div className="flex items-center gap-2 min-w-0">
+          <WifiOff className="h-3.5 w-3.5 shrink-0 text-amber-300" aria-hidden="true" />
+          <span className="truncate">Offline Mode — Cached Sundar Gutka &amp; Pothi Corpus Active</span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setDismissed(true)}
+          aria-label="Dismiss offline mode notice"
+          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-amber-200/80 hover:bg-white/10 hover:text-amber-100 cursor-pointer"
+        >
+          <X className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+      </div>
     </div>
   );
 };

@@ -1,34 +1,46 @@
-import { GRANTH_CATALOG } from '../data/gurbaniCorpus';
 import { NITNEM_AND_COLLECTIONS } from '../data/nitnemBaanis';
 import { SAMPARDAI_POTHIS } from '../data/sampardaiPothis';
 import type {
   BaaniCollection,
-  BookmarkItem,
-  GranthId,
-  HistoryEntry,
-  QueueItem,
-  ReaderSettings,
   SampardaiPothi,
-  SehajPaathProgress,
   Tuk,
 } from '../types/pothi';
+import {
+  DEFAULT_READER_SETTINGS,
+  DEFAULT_SEHAJ_PROGRESS,
+  DEFAULT_SEHAJ_STATS,
+  buildBackupPayload,
+  enqueueQueueItem,
+  moveQueueItem,
+  parseBackupPayload,
+  recordAngReadStats,
+  recordHistoryEntry,
+  removeBookmark,
+  removeQueueItem,
+  sanitizeReaderSettings,
+  sanitizeSehajProgress,
+  sanitizeSehajStats,
+  toggleBookmark,
+  updateGranthAng,
+} from './pothiCoreState';
 
-export const DEFAULT_SEHAJ_PROGRESS: SehajPaathProgress = {
-  sggs: 1,
-  dasam: 1,
-  sarbloh: 1,
-  bgv: 1,
-  bnl: 1,
-};
-
-export const DEFAULT_READER_SETTINGS: ReaderSettings = {
-  larivaar: false,
-  showTransliteration: false,
-  showTeeka: false,
-  fontFamily: 'Noto Sans Gurmukhi',
-  fontSize: 28,
-  theme: 'parchment',
-  paathExitGuard: true,
+export {
+  DEFAULT_READER_SETTINGS,
+  DEFAULT_SEHAJ_PROGRESS,
+  DEFAULT_SEHAJ_STATS,
+  buildBackupPayload,
+  enqueueQueueItem,
+  moveQueueItem,
+  parseBackupPayload,
+  recordAngReadStats,
+  recordHistoryEntry,
+  removeBookmark,
+  removeQueueItem,
+  sanitizeReaderSettings,
+  sanitizeSehajProgress,
+  sanitizeSehajStats,
+  toggleBookmark,
+  updateGranthAng,
 };
 
 export function getPothiById(pothiId: string): SampardaiPothi {
@@ -108,72 +120,4 @@ export function resolveBaaniForPothi(
     closingNote: variant?.closingNote ?? null,
     tuks,
   };
-}
-
-/**
- * Updates the Sehaj Paath bookmark for a single Granth independently,
- * clamping to that Granth's valid Ang/Vaar bounds without modifying other Granths.
- */
-export function updateGranthAng(
-  current: SehajPaathProgress,
-  granth: GranthId,
-  nextAng: number,
-): SehajPaathProgress {
-  const meta = GRANTH_CATALOG[granth];
-  const safeAng = Math.max(1, Math.min(meta.maxAng, Math.floor(nextAng)));
-  return {
-    ...current,
-    [granth]: safeAng,
-  };
-}
-
-export function enqueueQueueItem(queue: QueueItem[], item: QueueItem): QueueItem[] {
-  if (queue.some((existing) => existing.id === item.id)) {
-    return queue;
-  }
-  return [...queue, item];
-}
-
-export function removeQueueItem(queue: QueueItem[], id: string): QueueItem[] {
-  return queue.filter((item) => item.id !== id);
-}
-
-export function moveQueueItem(
-  queue: QueueItem[],
-  id: string,
-  direction: 'up' | 'down',
-): QueueItem[] {
-  const index = queue.findIndex((item) => item.id === id);
-  if (index === -1) return queue;
-  const targetIndex = direction === 'up' ? index - 1 : index + 1;
-  if (targetIndex < 0 || targetIndex >= queue.length) return queue;
-  const next = [...queue];
-  const [moved] = next.splice(index, 1);
-  next.splice(targetIndex, 0, moved);
-  return next;
-}
-
-export function toggleBookmark(
-  bookmarks: BookmarkItem[],
-  candidate: Omit<BookmarkItem, 'savedAt'>,
-  now: number = Date.now(),
-): BookmarkItem[] {
-  if (bookmarks.some((b) => b.id === candidate.id)) {
-    return bookmarks.filter((b) => b.id !== candidate.id);
-  }
-  return [{ ...candidate, savedAt: now }, ...bookmarks];
-}
-
-export function removeBookmark(bookmarks: BookmarkItem[], id: string): BookmarkItem[] {
-  return bookmarks.filter((b) => b.id !== id);
-}
-
-export function recordHistoryEntry(
-  history: HistoryEntry[],
-  candidate: Omit<HistoryEntry, 'visitedAt'>,
-  now: number = Date.now(),
-  maxEntries = 25,
-): HistoryEntry[] {
-  const filtered = history.filter((item) => item.id !== candidate.id);
-  return [{ ...candidate, visitedAt: now }, ...filtered].slice(0, maxEntries);
 }

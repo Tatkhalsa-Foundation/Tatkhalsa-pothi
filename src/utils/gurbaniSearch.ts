@@ -317,6 +317,35 @@ export function toLarivaar(gurmukhi: string): string {
 }
 
 /**
+ * Splits Pad Ched Gurmukhi into words so Larivaar mode can render <wbr />
+ * opportunities between words without inserting visible spaces or breaking mid-syllable.
+ */
+export function toLarivaarWords(gurmukhi: string): string[] {
+  return gurmukhi.trim().split(/\s+/).filter(Boolean);
+}
+
+/**
+ * Cleans section/raag metadata labels so "Vaar 0" is never rendered on Bhai Gurdas Ji Vaaran.
+ */
+export function formatGranthSectionLabel(
+  granth: GranthId,
+  rawSection?: string | null,
+  ang?: number | null,
+): string {
+  const clean = (rawSection ?? '').trim();
+  if (granth === 'bgv') {
+    const stripped = clean
+      .replace(/^vaar\s*0\s*[·\-:,]?\s*/i, '')
+      .replace(/^0+\s*[·\-:,]?\s*/i, '')
+      .trim();
+    if (stripped) return stripped;
+    if (ang && ang >= 1) return `Vaar ${ang}`;
+    return 'Bhai Gurdas Ji Vaaran';
+  }
+  return clean;
+}
+
+/**
  * Tokenizes a Gurmukhi Tuk into Pad Ched words tagged with optional in-house Vishraam markers.
  */
 export function tokenizeWithVishraam(

@@ -8,8 +8,8 @@ interface FooterProps {
 export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
   return (
     <footer className="mt-16 border-t pothi-divider bg-[var(--surface-card)] pb-20 md:pb-8">
-      <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-8 sm:px-6 lg:px-8 md:flex-row md:items-center md:justify-between">
-        <div className="space-y-1">
+      <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-8 sm:px-6 lg:px-8 lg:flex-row lg:items-center lg:justify-between">
+        <div className="space-y-1 shrink-0">
           <p className="font-display text-base font-semibold text-[var(--ink-primary)]">
             Tatkhalsa Pothi Sahib
           </p>
@@ -20,55 +20,62 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
 
         <nav
           aria-label="Footer navigation"
-          className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-[var(--ink-secondary)]"
+          className="flex flex-wrap lg:flex-nowrap items-center gap-x-4 xl:gap-x-5 gap-y-2 text-xs text-[var(--ink-secondary)]"
         >
           <button
             type="button"
             onClick={() => onNavigate('/')}
-            className="hover:text-[var(--accent-gold)] cursor-pointer"
+            className="hover:text-[var(--accent-gold)] cursor-pointer whitespace-nowrap"
           >
-            Pothi Vault
+            Home
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('/pothis')}
+            className="hover:text-[var(--accent-gold)] cursor-pointer whitespace-nowrap"
+          >
+            Pothis
           </button>
           <button
             type="button"
             onClick={() => onNavigate('/searcher')}
-            className="hover:text-[var(--accent-gold)] cursor-pointer"
+            className="hover:text-[var(--accent-gold)] cursor-pointer whitespace-nowrap"
           >
-            Gurbani Searcher
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('/gutka')}
-            className="hover:text-[var(--accent-gold)] cursor-pointer"
-          >
-            Sundar Gutka
+            Search
           </button>
           <button
             type="button"
             onClick={() => onNavigate('/reader')}
-            className="hover:text-[var(--accent-gold)] cursor-pointer"
+            className="hover:text-[var(--accent-gold)] cursor-pointer whitespace-nowrap"
           >
-            Sehaj Paath Reader
+            Paath
           </button>
           <button
             type="button"
             onClick={() => onNavigate('/simran')}
-            className="hover:text-[var(--accent-gold)] cursor-pointer"
+            className="hover:text-[var(--accent-gold)] cursor-pointer whitespace-nowrap"
           >
-            Simran Counter
+            Simran
           </button>
           <button
             type="button"
             onClick={() => onNavigate('/pothi-present')}
-            className="hover:text-[var(--accent-gold)] cursor-pointer"
+            className="hover:text-[var(--accent-gold)] cursor-pointer whitespace-nowrap"
           >
-            Presenter Mode
+            Presenter
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('/settings')}
+            className="hover:text-[var(--accent-gold)] cursor-pointer whitespace-nowrap"
+          >
+            Settings
           </button>
           <a
             href="https://tatkhalsa.in"
             target="_blank"
             rel="noopener noreferrer"
-            className="hover:text-[var(--accent-gold)]"
+            className="hover:text-[var(--accent-gold)] whitespace-nowrap"
           >
             tatkhalsa.in
           </a>
@@ -76,7 +83,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
             href="https://calendar.tatkhalsa.in"
             target="_blank"
             rel="noopener noreferrer"
-            className="hover:text-[var(--accent-gold)]"
+            className="hover:text-[var(--accent-gold)] whitespace-nowrap"
           >
             calendar.tatkhalsa.in
           </a>

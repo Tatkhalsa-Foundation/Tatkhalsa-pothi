@@ -36,6 +36,16 @@ const ROUTES = [
       'Search Sri Guru Granth Sahib Ji (SGGSJ), Sri Guru Dasam Granth Sahib Ji (SGDGSJ), Sri Guru Sarabloh Granth Sahib Ji (SGSGSJ), Bhai Gurdas Ji Vaaran, Bhai Nand Lal Ji, and Sundar Gutka Baanis locally from clean public-domain Unicode Gurmukhi.',
   },
   {
+    path: '/pothis',
+    title: 'Pothi Library & Sundar Gutka – 15 Sampardai Maryadas | Tatkhalsa Pothi Sahib',
+    description:
+      'Browse 15 isolated Sampardai Pothis, Nitnem, Panj Granthi, Das Granthi, Raag & Author directories, and personal Custom Pothis & foldered bookmarks.',
+    canonical: 'https://pothi.tatkhalsa.in/pothis',
+    heading: 'Pothi Library — 15 Sampardai Gutkas, Granth Collections & Custom Pothis',
+    summary:
+      'Explore 15 isolated Sampardai Maryadas, curated Granth collections (Nitnem, Panj Granthi, Das Granthi, Sukhmani Sahib, Asa Di Var, Chandi Di Var, Shastar Naam Mala, Ardaas), Raag and Author directories, and Custom Pothis.',
+  },
+  {
     path: '/gutka',
     title: 'Sundar Gutka & 15 Sampardai Pothis – Nitnem & Ardaas | Tatkhalsa Pothi Sahib',
     description:
@@ -56,6 +66,16 @@ const ROUTES = [
       'Continue Sehaj Paath independently across Sri Guru Granth Sahib Ji (Ang 1–1430), Sri Guru Dasam Granth Sahib Ji (Ang 1–1428), Sri Guru Sarabloh Granth Sahib Ji (Ang 1–1040), Bhai Gurdas Ji Vaaran, and Bhai Nand Lal Ji in clean Noto Sans Gurmukhi.',
   },
   {
+    path: '/sehaj-paath',
+    title: 'Sehaj Paath Tracker & Scripture Reader | Tatkhalsa Pothi Sahib',
+    description:
+      'Read Sehaj Paath across Sri Guru Granth Sahib Ji, Sri Guru Dasam Granth Sahib Ji, and Sri Guru Sarabloh Granth Sahib Ji with local streaks and Ang tracking.',
+    canonical: 'https://pothi.tatkhalsa.in/sehaj-paath',
+    heading: 'Sehaj Paath Tracker & Scripture Reader',
+    summary:
+      'Track daily reading streaks, unique Angs read, and completed Sehaj Paaths privately on your device across SGGSJ, SGDGSJ, and SGSGSJ.',
+  },
+  {
     path: '/simran',
     title: 'Simran & Mala Counter – Gurmantar & Mool Mantar | Tatkhalsa Pothi Sahib',
     description:
@@ -69,11 +89,21 @@ const ROUTES = [
     path: '/pothi-present',
     title: 'Gurbani Presenter Mode – Full-Screen Gurdwara Projection | Tatkhalsa Pothi Sahib',
     description:
-      'Clean full-screen Unicode Gurmukhi projection mode with multi-tab projector sync, Larivaar and Fullscreen keyboard shortcuts, and Multi-View Shabad Queue support.',
+      'Clean full-screen Unicode Gurmukhi projection mode with multi-tab projector sync, Larivaar and Fullscreen keyboard shortcuts, OBS Overlay mode, and Multi-View Shabad Queue support.',
     canonical: 'https://pothi.tatkhalsa.in/pothi-present',
     heading: 'Tatkhalsa Pothi Sahib — Full-Screen Presenter Mode',
     summary:
-      'Project Gurbani Shabads and Nitnem Baanis Tuk-by-Tuk in crisp Unicode Noto Sans Gurmukhi with real-time projector tab sync and keyboard navigation.',
+      'Project Gurbani Shabads and Nitnem Baanis Tuk-by-Tuk in crisp Unicode Noto Sans Gurmukhi with real-time projector tab sync, OBS lower-third overlay, and keyboard navigation.',
+  },
+  {
+    path: '/settings',
+    title: 'Reader Settings & Backup | Tatkhalsa Pothi Sahib',
+    description:
+      'Customize Noto Sans / Noto Serif Gurmukhi typography, line spacing, Vishraam markers, themes, Keep Screen Awake, and JSON backups.',
+    canonical: 'https://pothi.tatkhalsa.in/settings',
+    heading: 'Reader Settings, Typography & Local JSON Backup',
+    summary:
+      'Configure font size, Noto Sans or Noto Serif Gurmukhi, line spacing, theme, active Sampardai tradition, and portable local JSON backups.',
   },
 ];
 
@@ -147,12 +177,13 @@ function injectRouteMetadata(html, route) {
         <p>${escapeAttr(route.summary)}</p>
         <p lang="pa">ੴ ਸਤਿ ਨਾਮੁ ਕਰਤਾ ਪੁਰਖੁ ਨਿਰਭਉ ਨਿਰਵੈਰੁ ਅਕਾਲ ਮੂਰਤਿ ਅਜੂਨੀ ਸੈਭੰ ਗੁਰ ਪ੍ਰਸਾਦਿ ॥</p>
         <nav aria-label="Tatkhalsa Pothi Sahib Sections">
-          <a href="/">Pothi Vault</a> ·
-          <a href="/searcher">Gurbani Searcher</a> ·
-          <a href="/gutka">Sundar Gutka</a> ·
-          <a href="/reader">Sehaj Paath Reader</a> ·
-          <a href="/simran">Simran Counter</a> ·
-          <a href="/pothi-present">Presenter Mode</a>
+          <a href="/">Home</a> ·
+          <a href="/pothis">Pothis</a> ·
+          <a href="/searcher">Search</a> ·
+          <a href="/sehaj-paath">Paath</a> ·
+          <a href="/simran">Simran</a> ·
+          <a href="/pothi-present">Presenter</a> ·
+          <a href="/settings">Settings</a>
         </nav>
       </main>
     </noscript>`;

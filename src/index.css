@@ -73,12 +73,12 @@
 
 [lang='pa'],
 .font-gurmukhi-noto {
-  font-family: 'Noto Sans Gurmukhi', 'Noto Serif Gurmukhi', 'Kohinoor Gurmukhi', 'Gurmukhi MN', 'Raavi', 'Nirmala UI', sans-serif;
+  font-family: 'Noto Sans Gurmukhi', 'Raavi', 'Kohinoor Gurmukhi', 'Gurmukhi MN', 'Nirmala UI', sans-serif;
   font-feature-settings: 'kern' 1, 'liga' 1;
 }
 
 .font-gurmukhi-serif {
-  font-family: 'Noto Serif Gurmukhi', 'Noto Sans Gurmukhi', 'Kohinoor Gurmukhi', 'Gurmukhi MN', 'Raavi', 'Nirmala UI', serif;
+  font-family: 'Noto Serif Gurmukhi', 'Noto Sans Gurmukhi', 'Raavi', 'Kohinoor Gurmukhi', 'Gurmukhi MN', serif;
   font-feature-settings: 'kern' 1, 'liga' 1;
 }
 

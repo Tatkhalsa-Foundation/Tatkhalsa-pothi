@@ -3,16 +3,18 @@ import {
   ChevronLeft,
   ChevronRight,
   EyeOff,
+  Layers,
   Maximize2,
   Minimize2,
   Minus,
   Plus,
   Radio,
+  Tv2,
   X,
 } from 'lucide-react';
 import { DAILY_MUKHVAAK_DEFAULT_ID, GURBANI_CORPUS } from '../data/gurbaniCorpus';
 import type { QueueItem, ReaderSettings } from '../types/pothi';
-import { toLarivaar, transliterateGurmukhi } from '../utils/gurbaniSearch';
+import { toLarivaarWords, transliterateGurmukhi } from '../utils/gurbaniSearch';
 import {
   createPresenterSyncClient,
   type ProjectionPalette,
@@ -23,6 +25,7 @@ interface PresenterModeProps {
   initialQueueIndex: number;
   settings: ReaderSettings;
   onUpdateSettings: (patch: Partial<ReaderSettings>) => void;
+  onOpenQueue: () => void;
   onExit: () => void;
 }
 
@@ -31,6 +34,7 @@ export const PresenterMode: React.FC<PresenterModeProps> = ({
   initialQueueIndex,
   settings,
   onUpdateSettings,
+  onOpenQueue,
   onExit,
 }) => {
   const effectiveItems = useMemo<QueueItem[]>(() => {
@@ -58,6 +62,7 @@ export const PresenterMode: React.FC<PresenterModeProps> = ({
   const [tukIndex, setTukIndex] = useState(0);
   const [palette, setPalette] = useState<ProjectionPalette>('navy');
   const [blackout, setBlackout] = useState(false);
+  const [obsOverlay, setObsOverlay] = useState(false);
   const [fontScale, setFontScale] = useState(52);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [syncLinked, setSyncLinked] = useState(false);
@@ -210,25 +215,28 @@ export const PresenterMode: React.FC<PresenterModeProps> = ({
     toggleFullscreen,
   ]);
 
-  const paletteClasses =
-    palette === 'obsidian'
+  const paletteClasses = obsOverlay
+    ? 'bg-transparent text-[#FAF5E8]'
+    : palette === 'obsidian'
       ? 'bg-[#08090c] text-[#f5efe2]'
       : palette === 'parchment'
         ? 'bg-[#FAF5E8] text-[#1E1710]'
         : 'bg-[#0B1220] text-[#FAF5E8]';
 
   const subtleBarClasses =
-    palette === 'parchment'
+    !obsOverlay && palette === 'parchment'
       ? 'border-[#d6cab2] bg-[#FAF5E8]/95 text-[#2c2116]'
-      : 'border-white/12 bg-black/45 text-slate-200';
+      : 'border-white/12 bg-black/55 text-slate-200';
 
-  const goldAccent = palette === 'parchment' ? 'text-[#7a4900]' : 'text-[#e0be4c]';
+  const goldAccent = !obsOverlay && palette === 'parchment' ? 'text-[#7a4900]' : 'text-[#e0be4c]';
 
   const phoneticRoman = activeTuk ? transliterateGurmukhi(activeTuk.gurmukhi) : '';
+  const larivaarWords = activeTuk && settings.larivaar ? toLarivaarWords(activeTuk.gurmukhi) : [];
 
   return (
     <div
       data-testid="presenter-stage"
+      data-obs-overlay={obsOverlay ? 'true' : 'false'}
       className={`fixed inset-0 z-50 flex flex-col justify-between ${paletteClasses}`}
     >
       {/* Top Quiet Projection Header */}
@@ -254,7 +262,7 @@ export const PresenterMode: React.FC<PresenterModeProps> = ({
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
           {effectiveItems.length > 1 && (
             <select
               aria-label="Select queued Shabad to project"
@@ -264,9 +272,9 @@ export const PresenterMode: React.FC<PresenterModeProps> = ({
                 setTukIndex(0);
               }}
               className={`rounded-lg border px-3 py-1.5 text-xs font-medium min-h-[38px] ${
-                palette === 'parchment'
+                !obsOverlay && palette === 'parchment'
                   ? 'border-[#cfc2a8] bg-white text-[#241b12]'
-                  : 'border-white/15 bg-white/10 text-white'
+                  : 'border-white/15 bg-black/50 text-white'
               }`}
             >
               {effectiveItems.map((it, idx) => (
@@ -279,12 +287,44 @@ export const PresenterMode: React.FC<PresenterModeProps> = ({
 
           <button
             type="button"
+            data-testid="presenter-queue-btn"
+            onClick={onOpenQueue}
+            aria-label={`Open Presenter Queue (${queue.length})`}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium cursor-pointer min-h-[38px] whitespace-nowrap ${
+              !obsOverlay && palette === 'parchment'
+                ? 'border-[#cfc2a8] bg-white text-[#241b12] hover:bg-[#efe6d5]'
+                : 'border-white/20 bg-black/50 text-white hover:bg-white/20'
+            }`}
+          >
+            <Layers className="h-3.5 w-3.5 text-[#D4AF37]" aria-hidden="true" />
+            Queue ({queue.length})
+          </button>
+
+          <button
+            type="button"
+            data-testid="presenter-obs-btn"
+            aria-pressed={obsOverlay}
+            onClick={() => setObsOverlay((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium cursor-pointer min-h-[38px] whitespace-nowrap ${
+              obsOverlay
+                ? 'border-[#D4AF37] bg-[#D4AF37]/25 text-[#FAF5E8]'
+                : !obsOverlay && palette === 'parchment'
+                  ? 'border-[#cfc2a8] bg-white text-[#241b12] hover:bg-[#efe6d5]'
+                  : 'border-white/20 bg-black/50 text-white hover:bg-white/20'
+            }`}
+          >
+            <Tv2 className="h-3.5 w-3.5" aria-hidden="true" />
+            OBS Overlay
+          </button>
+
+          <button
+            type="button"
             onClick={onExit}
             aria-label="Exit Presenter Mode"
             className={`inline-flex items-center gap-1.5 rounded-lg border px-3.5 py-2 text-xs font-medium cursor-pointer min-h-[38px] ${
-              palette === 'parchment'
+              !obsOverlay && palette === 'parchment'
                 ? 'border-[#cfc2a8] bg-white text-[#241b12] hover:bg-[#efe6d5]'
-                : 'border-white/20 bg-white/10 text-white hover:bg-white/20'
+                : 'border-white/20 bg-black/50 text-white hover:bg-white/20'
             }`}
           >
             <X className="h-4 w-4" aria-hidden="true" />
@@ -293,8 +333,12 @@ export const PresenterMode: React.FC<PresenterModeProps> = ({
         </div>
       </header>
 
-      {/* Center Projection Stage */}
-      <main className="flex-1 flex flex-col items-center justify-center px-6 sm:px-14 lg:px-24 text-center overflow-y-auto">
+      {/* Center / Lower-Third Projection Stage */}
+      <main
+        className={`flex-1 flex flex-col items-center px-6 sm:px-14 lg:px-24 text-center overflow-y-auto ${
+          obsOverlay ? 'justify-end pb-6' : 'justify-center'
+        }`}
+      >
         {blackout ? (
           <div className="space-y-3 opacity-60">
             <p className="text-sm">Screen Blackout Active</p>
@@ -307,14 +351,29 @@ export const PresenterMode: React.FC<PresenterModeProps> = ({
             </button>
           </div>
         ) : activeTuk ? (
-          <div className="max-w-5xl space-y-6 py-4">
+          <div
+            className={
+              obsOverlay
+                ? 'w-full max-w-5xl rounded-2xl border border-[#D4AF37]/45 bg-[#0B1220]/90 px-6 sm:px-10 py-5 space-y-3 shadow-2xl'
+                : 'max-w-5xl space-y-6 py-4'
+            }
+          >
             <p
               lang="pa"
               data-testid="presenter-gurmukhi"
-              className={`${settings.fontFamily === 'Noto Serif Gurmukhi' ? 'font-gurmukhi-serif' : 'font-gurmukhi-noto'} leading-[1.65] break-words ${settings.larivaar ? 'larivaar-mode' : ''}`}
-              style={{ fontSize: `${fontScale}px` }}
+              className={`${settings.fontFamily === 'Noto Serif Gurmukhi' ? 'font-gurmukhi-serif' : 'font-gurmukhi-noto'} leading-[1.65] ${
+                settings.larivaar ? 'larivaar-mode break-normal' : 'break-words'
+              }`}
+              style={{ fontSize: `${obsOverlay ? Math.min(fontScale, 42) : fontScale}px` }}
             >
-              {settings.larivaar ? toLarivaar(activeTuk.gurmukhi) : activeTuk.gurmukhi}
+              {settings.larivaar
+                ? larivaarWords.map((word, idx) => (
+                    <React.Fragment key={`plw-${idx}`}>
+                      {word}
+                      <wbr />
+                    </React.Fragment>
+                  ))
+                : activeTuk.gurmukhi}
             </p>
 
             {settings.showTransliteration && phoneticRoman && (

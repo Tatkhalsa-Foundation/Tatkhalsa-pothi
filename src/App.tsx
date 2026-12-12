@@ -4,12 +4,14 @@ import { HomeVault } from './components/HomeVault';
 import { Navbar } from './components/Navbar';
 import { OfflineIndicator } from './components/PWAInstallButton';
 import { QueueDrawer } from './components/QueueDrawer';
-import { pothiCorpusClient } from './utils/pothiCorpusClient';
 import { GRANTH_CATALOG, GURBANI_CORPUS } from './data/gurbaniCorpus';
+import { BANI_CATALOG } from './data/baniCatalog';
 import type {
   AppRoute,
   BaaniCollection,
   BookmarkItem,
+  CustomPothi,
+  CustomPothiItem,
   GranthId,
   HistoryEntry,
   QueueItem,
@@ -17,19 +19,26 @@ import type {
   ReaderTarget,
   SampardaiPothi,
   SehajPaathProgress,
+  SehajStats,
   Shabad,
-  ThemeMode,
 } from './types/pothi';
+import { pothiCorpusClient } from './utils/pothiCorpusClient';
+import { type PothiBackupBundle } from './utils/pothiCoreState';
 import {
   DEFAULT_READER_SETTINGS,
   DEFAULT_SEHAJ_PROGRESS,
+  DEFAULT_SEHAJ_STATS,
   enqueueQueueItem,
   getPothiById,
   moveQueueItem,
+  recordAngReadStats,
   recordHistoryEntry,
   removeBookmark,
   removeQueueItem,
   resolveBaaniForPothi,
+  sanitizeReaderSettings,
+  sanitizeSehajProgress,
+  sanitizeSehajStats,
   toggleBookmark,
   updateGranthAng,
 } from './utils/pothiState';
@@ -37,8 +46,8 @@ import {
 const GurbaniSearcher = lazy(() =>
   import('./components/GurbaniSearcher').then((m) => ({ default: m.GurbaniSearcher })),
 );
-const SundarGutka = lazy(() =>
-  import('./components/SundarGutka').then((m) => ({ default: m.SundarGutka })),
+const PothiLibrary = lazy(() =>
+  import('./components/PothiLibrary').then((m) => ({ default: m.PothiLibrary })),
 );
 const ScriptureReader = lazy(() =>
   import('./components/ScriptureReader').then((m) => ({ default: m.ScriptureReader })),
@@ -48,6 +57,9 @@ const PresenterMode = lazy(() =>
 );
 const SimranCounter = lazy(() =>
   import('./components/SimranCounter').then((m) => ({ default: m.SimranCounter })),
+);
+const SettingsView = lazy(() =>
+  import('./components/SettingsView').then((m) => ({ default: m.SettingsView })),
 );
 
 const RouteLoadingFallback: React.FC = () => (
@@ -63,12 +75,19 @@ const RouteLoadingFallback: React.FC = () => (
 const STORAGE_KEYS = {
   pothiId: 'tatkhalsa.pothi.activePothiId',
   sehaj: 'tatkhalsa.pothi.sehajProgress',
+  sehajStats: 'tatkhalsa.pothi.sehajStats',
   settings: 'tatkhalsa.pothi.readerSettings',
   queue: 'tatkhalsa.pothi.queue',
   bookmarks: 'tatkhalsa.pothi.bookmarks',
+  customPothis: 'tatkhalsa.pothi.customPothis',
   history: 'tatkhalsa.pothi.history',
   lastTarget: 'tatkhalsa.pothi.lastReaderTarget',
 } as const;
+
+function getLocalDateKey(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
 
 function normalizeRoute(pathname: string): AppRoute {
   const clean = pathname.replace(/\/+$/, '') || '/';
@@ -78,18 +97,24 @@ function normalizeRoute(pathname: string): AppRoute {
   switch (clean) {
     case '/':
       return '/';
+    case '/pothis':
+      return '/pothis';
+    case '/gutka':
+      return '/gutka';
     case '/searcher':
       return '/searcher';
     case '/gurbani':
       return '/gurbani';
-    case '/gutka':
-      return '/gutka';
     case '/reader':
       return '/reader';
+    case '/sehaj-paath':
+      return '/sehaj-paath';
     case '/simran':
       return '/simran';
     case '/pothi-present':
       return '/pothi-present';
+    case '/settings':
+      return '/settings';
     default:
       return '/';
   }
@@ -179,16 +204,22 @@ export const App: React.FC = () => {
     }
   });
   const [sehajProgress, setSehajProgress] = useState<SehajPaathProgress>(() =>
-    readStoredJson(STORAGE_KEYS.sehaj, DEFAULT_SEHAJ_PROGRESS),
+    sanitizeSehajProgress(readStoredJson(STORAGE_KEYS.sehaj, DEFAULT_SEHAJ_PROGRESS)),
+  );
+  const [sehajStats, setSehajStats] = useState<SehajStats>(() =>
+    sanitizeSehajStats(readStoredJson(STORAGE_KEYS.sehajStats, DEFAULT_SEHAJ_STATS)),
   );
   const [settings, setSettings] = useState<ReaderSettings>(() =>
-    readStoredJson(STORAGE_KEYS.settings, DEFAULT_READER_SETTINGS),
+    sanitizeReaderSettings(readStoredJson(STORAGE_KEYS.settings, DEFAULT_READER_SETTINGS)),
   );
   const [queue, setQueue] = useState<QueueItem[]>(() =>
     readStoredArray<QueueItem>(STORAGE_KEYS.queue, []),
   );
   const [bookmarks, setBookmarks] = useState<BookmarkItem[]>(() =>
     readStoredArray<BookmarkItem>(STORAGE_KEYS.bookmarks, []),
+  );
+  const [customPothis, setCustomPothis] = useState<CustomPothi[]>(() =>
+    readStoredArray<CustomPothi>(STORAGE_KEYS.customPothis, []),
   );
   const [history, setHistory] = useState<HistoryEntry[]>(() =>
     readStoredArray<HistoryEntry>(STORAGE_KEYS.history, []),
@@ -199,7 +230,7 @@ export const App: React.FC = () => {
     return readStoredTarget({
       mode: 'ang',
       granth: 'sggs',
-      ang: readStoredJson(STORAGE_KEYS.sehaj, DEFAULT_SEHAJ_PROGRESS).sggs,
+      ang: sanitizeSehajProgress(readStoredJson(STORAGE_KEYS.sehaj, DEFAULT_SEHAJ_PROGRESS)).sggs,
     });
   });
   const [queueOpen, setQueueOpen] = useState(false);
@@ -210,14 +241,14 @@ export const App: React.FC = () => {
     const clean = window.location.pathname.replace(/\/+$/, '') || '/';
     if (clean === '/pothi' || clean.startsWith('/pothi/')) {
       window.history.replaceState({}, '', '/');
-    } else if (window.location.search && clean === '/reader') {
-      window.history.replaceState({}, '', '/reader');
+    } else if (window.location.search && (clean === '/reader' || clean === '/sehaj-paath')) {
+      window.history.replaceState({}, '', clean);
     }
   }, []);
 
   // Accidental Reload / Exit Guard during active Paath
   useEffect(() => {
-    if (route !== '/reader' || !settings.paathExitGuard) return;
+    if ((route !== '/reader' && route !== '/sehaj-paath') || !settings.paathExitGuard) return;
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = '';
@@ -225,6 +256,42 @@ export const App: React.FC = () => {
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [route, settings.paathExitGuard]);
+
+  // Keep Screen Awake (Wake Lock API) when enabled during Reading or Presentation
+  useEffect(() => {
+    const activeSurface =
+      route === '/reader' || route === '/sehaj-paath' || route === '/pothi-present';
+    if (!settings.keepScreenAwake || !activeSurface) return;
+    if (typeof navigator === 'undefined' || !('wakeLock' in navigator)) return;
+
+    let wakeSentinel: WakeLockSentinel | null = null;
+    let disposed = false;
+
+    const requestLock = async () => {
+      try {
+        if (disposed || document.visibilityState !== 'visible') return;
+        wakeSentinel = await navigator.wakeLock.request('screen');
+      } catch {
+        // Wake Lock not permitted in iframe/battery saver
+      }
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void requestLock();
+      }
+    };
+
+    void requestLock();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      disposed = true;
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (wakeSentinel) {
+        void wakeSentinel.release().catch(() => {});
+      }
+    };
+  }, [route, settings.keepScreenAwake]);
 
   // Sync HTML root theme classes (Light / Warm Parchment / Dark Night)
   useEffect(() => {
@@ -242,16 +309,13 @@ export const App: React.FC = () => {
     try {
       window.localStorage.setItem(STORAGE_KEYS.pothiId, activePothiId);
     } catch {
-      // ignore storage quota errors
+      // ignore
     }
   }, [activePothiId]);
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(
-        STORAGE_KEYS.sehaj,
-        JSON.stringify(sehajProgress),
-      );
+      window.localStorage.setItem(STORAGE_KEYS.sehaj, JSON.stringify(sehajProgress));
     } catch {
       // ignore
     }
@@ -259,10 +323,15 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(
-        STORAGE_KEYS.settings,
-        JSON.stringify(settings),
-      );
+      window.localStorage.setItem(STORAGE_KEYS.sehajStats, JSON.stringify(sehajStats));
+    } catch {
+      // ignore
+    }
+  }, [sehajStats]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(settings));
     } catch {
       // ignore
     }
@@ -278,10 +347,7 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(
-        STORAGE_KEYS.bookmarks,
-        JSON.stringify(bookmarks),
-      );
+      window.localStorage.setItem(STORAGE_KEYS.bookmarks, JSON.stringify(bookmarks));
     } catch {
       // ignore
     }
@@ -289,10 +355,15 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(
-        STORAGE_KEYS.history,
-        JSON.stringify(history),
-      );
+      window.localStorage.setItem(STORAGE_KEYS.customPothis, JSON.stringify(customPothis));
+    } catch {
+      // ignore
+    }
+  }, [customPothis]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.history, JSON.stringify(history));
     } catch {
       // ignore
     }
@@ -300,10 +371,7 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     try {
-      window.localStorage.setItem(
-        STORAGE_KEYS.lastTarget,
-        JSON.stringify(readerTarget),
-      );
+      window.localStorage.setItem(STORAGE_KEYS.lastTarget, JSON.stringify(readerTarget));
     } catch {
       // ignore
     }
@@ -327,15 +395,16 @@ export const App: React.FC = () => {
   }, []);
 
   const handleUpdateSettings = useCallback((patch: Partial<ReaderSettings>) => {
-    setSettings((prev) => ({ ...prev, ...patch }));
-  }, []);
-
-  const handleChangeTheme = useCallback((theme: ThemeMode) => {
-    setSettings((prev) => ({ ...prev, theme }));
+    setSettings((prev) => sanitizeReaderSettings({ ...prev, ...patch }));
   }, []);
 
   const handleUpdateSehajAng = useCallback((granth: GranthId, ang: number) => {
     setSehajProgress((prev) => updateGranthAng(prev, granth, ang));
+  }, []);
+
+  const handleRecordAngRead = useCallback((granth: GranthId, ang: number) => {
+    const dateKey = getLocalDateKey();
+    setSehajStats((prev) => recordAngReadStats(prev, granth, ang, dateKey));
   }, []);
 
   const handleToggleBookmark = useCallback(
@@ -349,11 +418,45 @@ export const App: React.FC = () => {
     setBookmarks((prev) => removeBookmark(prev, id));
   }, []);
 
+  const handleSetBookmarkFolder = useCallback((id: string, folder: string) => {
+    setBookmarks((prev) =>
+      prev.map((bm) => (bm.id === id ? { ...bm, folder: folder || undefined } : bm)),
+    );
+  }, []);
+
+  const handleSaveCustomPothi = useCallback((pothi: CustomPothi) => {
+    setCustomPothis((prev) => {
+      const idx = prev.findIndex((p) => p.id === pothi.id);
+      if (idx === -1) return [pothi, ...prev];
+      const next = [...prev];
+      next[idx] = pothi;
+      return next;
+    });
+  }, []);
+
+  const handleDeleteCustomPothi = useCallback((id: string) => {
+    setCustomPothis((prev) => prev.filter((p) => p.id !== id));
+  }, []);
+
+  const handleImportBackup = useCallback((bundle: Partial<PothiBackupBundle>) => {
+    if (bundle.activePothiId) setActivePothiId(bundle.activePothiId);
+    if (bundle.settings) setSettings(bundle.settings);
+    if (bundle.sehajProgress) setSehajProgress(bundle.sehajProgress);
+    if (bundle.sehajStats) setSehajStats(bundle.sehajStats);
+    if (bundle.bookmarks) setBookmarks(bundle.bookmarks);
+    if (bundle.customPothis) setCustomPothis(bundle.customPothis);
+  }, []);
+
+  const handleResetDefaults = useCallback(() => {
+    setSettings(DEFAULT_READER_SETTINGS);
+  }, []);
+
   const handleOpenAng = useCallback(
     (granth: GranthId, ang: number, highlightTukId?: string) => {
       const meta = GRANTH_CATALOG[granth];
       const safeAng = Math.max(1, Math.min(meta.maxAng, Math.floor(ang)));
       setSehajProgress((prev) => updateGranthAng(prev, granth, safeAng));
+      handleRecordAngRead(granth, safeAng);
       setReaderTarget({ mode: 'ang', granth, ang: safeAng, highlightTukId });
       setHistory((prev) =>
         recordHistoryEntry(prev, {
@@ -368,7 +471,7 @@ export const App: React.FC = () => {
       );
       navigate('/reader');
     },
-    [navigate],
+    [handleRecordAngRead, navigate],
   );
 
   const handleOpenShabad = useCallback(
@@ -505,6 +608,49 @@ export const App: React.FC = () => {
     [],
   );
 
+  const handleEnqueueCustomItem = useCallback(
+    (item: CustomPothiItem) => {
+      if (item.baaniId) {
+        const entry = BANI_CATALOG.find((b) => b.slug === item.baaniId);
+        if (!entry) return;
+        const pothi = getPothiById(activePothiId);
+        void pothiCorpusClient.getBani(entry.tkBaniId).then((payload) => {
+          if (!payload) return;
+          setQueue((prev) =>
+            enqueueQueueItem(prev, {
+              id: `baani:${pothi.id}:${entry.slug}`,
+              sourceType: 'baani',
+              sourceId: entry.slug,
+              titleGurmukhi: entry.nameGurmukhi,
+              titleEnglish: `${entry.nameEnglish} (${pothi.name})`,
+              subtitle: `${pothi.name} · ${entry.timeOfDay}`,
+              granth: entry.granthSource,
+              tuks: [pothi.manglacharan, ...payload.tuks],
+            }),
+          );
+        });
+      } else if (item.ang) {
+        void pothiCorpusClient.getAng(item.granth, item.ang).then((payload) => {
+          const meta = GRANTH_CATALOG[item.granth];
+          setQueue((prev) =>
+            enqueueQueueItem(prev, {
+              id: `ang:${item.granth}:${item.ang}`,
+              sourceType: 'shabad',
+              sourceId: `ang-${item.granth}-${item.ang}`,
+              titleGurmukhi: payload.headingGurmukhi,
+              titleEnglish: payload.headingEnglish,
+              subtitle: `${meta.shortName} · ${meta.unitLabel} ${item.ang}`,
+              granth: item.granth,
+              ang: item.ang,
+              tuks: payload.tuks,
+            }),
+          );
+        });
+      }
+    },
+    [activePothiId],
+  );
+
   const handleEnqueueItem = useCallback((item: QueueItem) => {
     setQueue((prev) => enqueueQueueItem(prev, item));
   }, []);
@@ -537,130 +683,162 @@ export const App: React.FC = () => {
     [activePothiId, handleOpenArdaas, handleOpenBaani, handleOpenShabad],
   );
 
-  if (route === '/pothi-present') {
-    return (
-      <>
+  const isPresenterRoute = route === '/pothi-present';
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[var(--surface-canvas)] text-[var(--ink-primary)]">
+      {!isPresenterRoute && (
+        <>
+          <Navbar
+            currentRoute={route}
+            onNavigate={navigate}
+            queueCount={queue.length}
+            onOpenQueue={() => setQueueOpen(true)}
+          />
+          <OfflineIndicator />
+        </>
+      )}
+
+      {isPresenterRoute ? (
         <Suspense fallback={<RouteLoadingFallback />}>
           <PresenterMode
             queue={queue}
             initialQueueIndex={presenterStartIndex}
             settings={settings}
             onUpdateSettings={handleUpdateSettings}
+            onOpenQueue={() => setQueueOpen(true)}
             onExit={() => navigate('/reader')}
           />
         </Suspense>
-      </>
-    );
-  }
+      ) : (
+        <>
+          <main className="flex-1">
+            {route === '/' && (
+              <HomeVault
+                activePothiId={activePothiId}
+                onSelectPothi={setActivePothiId}
+                sehajProgress={sehajProgress}
+                settings={settings}
+                onNavigate={navigate}
+                onOpenAng={handleOpenAng}
+                onOpenBaani={handleOpenBaani}
+                onOpenArdaas={handleOpenArdaas}
+                onEnqueueShabad={handleEnqueueShabad}
+                queue={queue}
+                bookmarks={bookmarks}
+                history={history}
+                onRemoveBookmark={handleRemoveBookmark}
+                onOpenBookmark={handleOpenSavedItem}
+                onOpenHistory={handleOpenSavedItem}
+              />
+            )}
 
-  return (
-    <div className="min-h-screen flex flex-col bg-[var(--surface-canvas)] text-[var(--ink-primary)]">
-      <Navbar
-        currentRoute={route}
-        onNavigate={navigate}
-        queueCount={queue.length}
-        onOpenQueue={() => setQueueOpen(true)}
-      />
+            {(route === '/pothis' || route === '/gutka') && (
+              <Suspense fallback={<RouteLoadingFallback />}>
+                <PothiLibrary
+                  activePothiId={activePothiId}
+                  onSelectPothi={setActivePothiId}
+                  onOpenBaani={handleOpenBaani}
+                  onOpenArdaas={handleOpenArdaas}
+                  onOpenAng={handleOpenAng}
+                  onEnqueueBaani={handleEnqueueBaani}
+                  onEnqueueCustomItem={handleEnqueueCustomItem}
+                  queue={queue}
+                  bookmarks={bookmarks}
+                  onRemoveBookmark={handleRemoveBookmark}
+                  onOpenBookmark={handleOpenSavedItem}
+                  onSetBookmarkFolder={handleSetBookmarkFolder}
+                  customPothis={customPothis}
+                  onSaveCustomPothi={handleSaveCustomPothi}
+                  onDeleteCustomPothi={handleDeleteCustomPothi}
+                  settings={settings}
+                />
+              </Suspense>
+            )}
 
-      <main className="flex-1">
-        {route === '/' && (
-          <HomeVault
-            activePothiId={activePothiId}
-            onSelectPothi={setActivePothiId}
-            sehajProgress={sehajProgress}
-            settings={settings}
-            onChangeTheme={handleChangeTheme}
-            onNavigate={navigate}
-            onOpenAng={handleOpenAng}
-            onOpenBaani={handleOpenBaani}
-            onOpenArdaas={handleOpenArdaas}
-            onEnqueueShabad={handleEnqueueShabad}
-            queue={queue}
-            bookmarks={bookmarks}
-            history={history}
-            onRemoveBookmark={handleRemoveBookmark}
-            onOpenBookmark={handleOpenSavedItem}
-            onOpenHistory={handleOpenSavedItem}
-          />
-        )}
+            {(route === '/searcher' || route === '/gurbani') && (
+              <Suspense fallback={<RouteLoadingFallback />}>
+                <GurbaniSearcher
+                  onOpenShabad={handleOpenShabad}
+                  onOpenAng={handleOpenAng}
+                  onOpenBaani={handleOpenBaani}
+                  onOpenArdaas={handleOpenArdaas}
+                  onEnqueueShabad={handleEnqueueShabad}
+                  onToggleBookmark={handleToggleBookmark}
+                  bookmarks={bookmarks}
+                  queue={queue}
+                />
+              </Suspense>
+            )}
 
-        {(route === '/searcher' || route === '/gurbani') && (
-          <Suspense fallback={<RouteLoadingFallback />}>
-            <GurbaniSearcher
-              onOpenShabad={handleOpenShabad}
-              onOpenAng={handleOpenAng}
-              onOpenBaani={handleOpenBaani}
-              onOpenArdaas={handleOpenArdaas}
-              onEnqueueShabad={handleEnqueueShabad}
-              onToggleBookmark={handleToggleBookmark}
-              bookmarks={bookmarks}
-              queue={queue}
-            />
-          </Suspense>
-        )}
+            {(route === '/reader' || route === '/sehaj-paath') && (
+              <Suspense fallback={<RouteLoadingFallback />}>
+                <ScriptureReader
+                  target={readerTarget}
+                  onChangeTarget={setReaderTarget}
+                  sehajProgress={sehajProgress}
+                  sehajStats={sehajStats}
+                  onUpdateSehajAng={handleUpdateSehajAng}
+                  onRecordAngRead={handleRecordAngRead}
+                  settings={settings}
+                  onUpdateSettings={handleUpdateSettings}
+                  queue={queue}
+                  onEnqueueCurrent={handleEnqueueItem}
+                  onLaunchPresenterWithItem={handleLaunchPresenterWithItem}
+                  bookmarks={bookmarks}
+                  onToggleBookmark={handleToggleBookmark}
+                  onOpenBookmark={handleOpenSavedItem}
+                />
+              </Suspense>
+            )}
 
-        {route === '/gutka' && (
-          <Suspense fallback={<RouteLoadingFallback />}>
-            <SundarGutka
-              activePothiId={activePothiId}
-              onSelectPothi={setActivePothiId}
-              onOpenBaani={handleOpenBaani}
-              onOpenArdaas={handleOpenArdaas}
-              onEnqueueBaani={handleEnqueueBaani}
-              queue={queue}
-            />
-          </Suspense>
-        )}
+            {route === '/simran' && (
+              <Suspense fallback={<RouteLoadingFallback />}>
+                <SimranCounter
+                  settings={settings}
+                  onOpenBaani={handleOpenBaani}
+                  onNavigate={navigate}
+                />
+              </Suspense>
+            )}
 
-        {route === '/reader' && (
-          <Suspense fallback={<RouteLoadingFallback />}>
-            <ScriptureReader
-              target={readerTarget}
-              onChangeTarget={setReaderTarget}
-              sehajProgress={sehajProgress}
-              onUpdateSehajAng={handleUpdateSehajAng}
-              settings={settings}
-              onUpdateSettings={handleUpdateSettings}
-              queue={queue}
-              onEnqueueCurrent={handleEnqueueItem}
-              onLaunchPresenterWithItem={handleLaunchPresenterWithItem}
-              bookmarks={bookmarks}
-              onToggleBookmark={handleToggleBookmark}
-              onOpenBookmark={handleOpenSavedItem}
-            />
-          </Suspense>
-        )}
+            {route === '/settings' && (
+              <Suspense fallback={<RouteLoadingFallback />}>
+                <SettingsView
+                  settings={settings}
+                  onUpdateSettings={handleUpdateSettings}
+                  activePothiId={activePothiId}
+                  onSelectPothi={setActivePothiId}
+                  sehajProgress={sehajProgress}
+                  sehajStats={sehajStats}
+                  bookmarks={bookmarks}
+                  customPothis={customPothis}
+                  onImportBackup={handleImportBackup}
+                  onResetDefaults={handleResetDefaults}
+                />
+              </Suspense>
+            )}
+          </main>
 
-        {route === '/simran' && (
-          <Suspense fallback={<RouteLoadingFallback />}>
-            <SimranCounter
-              settings={settings}
-              onOpenBaani={handleOpenBaani}
-              onNavigate={navigate}
-            />
-          </Suspense>
-        )}
-      </main>
-
-      <Footer onNavigate={navigate} />
-
-      {queueOpen && (
-          <QueueDrawer
-            open={queueOpen}
-            onClose={() => setQueueOpen(false)}
-            queue={queue}
-            onRemove={(id) => setQueue((prev) => removeQueueItem(prev, id))}
-            onMove={(id, dir) => setQueue((prev) => moveQueueItem(prev, id, dir))}
-            onClear={() => setQueue([])}
-            onOpenInReader={handleOpenQueueItemInReader}
-            onLaunchPresenter={(idx = 0) => {
-              setPresenterStartIndex(idx);
-              navigate('/pothi-present');
-            }}
-          />
+          <Footer onNavigate={navigate} />
+        </>
       )}
 
-      <OfflineIndicator />
+      {queueOpen && (
+        <QueueDrawer
+          open={queueOpen}
+          onClose={() => setQueueOpen(false)}
+          queue={queue}
+          onRemove={(id) => setQueue((prev) => removeQueueItem(prev, id))}
+          onMove={(id, dir) => setQueue((prev) => moveQueueItem(prev, id, dir))}
+          onClear={() => setQueue([])}
+          onOpenInReader={handleOpenQueueItemInReader}
+          onLaunchPresenter={(idx = 0) => {
+            setPresenterStartIndex(idx);
+            navigate('/pothi-present');
+          }}
+        />
+      )}
     </div>
   );
 };

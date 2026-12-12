@@ -42,9 +42,16 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
 
-    <!-- Fonts: Prioritized Unicode Gurmukhi (Noto Sans Gurmukhi & Noto Serif Gurmukhi) + Display/UI fonts (non-render-blocking) -->
+    <!-- Fonts: Preload Noto Sans Gurmukhi (swap) + Noto Serif Gurmukhi & UI fonts (non-render-blocking) -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      id="gurmukhi-fonts-preload"
+      rel="preload"
+      as="style"
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+Gurmukhi:wght@400;500;600;700&display=swap"
+      onload="this.onload=null;this.rel='stylesheet'"
+    />
     <link
       id="gurmukhi-fonts-css"
       rel="stylesheet"
@@ -142,10 +149,10 @@
       }
       [lang='pa'],
       .font-gurmukhi-noto {
-        font-family: 'Noto Sans Gurmukhi', 'Noto Serif Gurmukhi', 'Kohinoor Gurmukhi', 'Gurmukhi MN', 'Raavi', 'Nirmala UI', sans-serif;
+        font-family: 'Noto Sans Gurmukhi', 'Raavi', 'Kohinoor Gurmukhi', 'Gurmukhi MN', 'Nirmala UI', sans-serif;
       }
       .font-gurmukhi-serif {
-        font-family: 'Noto Serif Gurmukhi', 'Noto Sans Gurmukhi', 'Kohinoor Gurmukhi', 'Gurmukhi MN', 'Raavi', 'Nirmala UI', serif;
+        font-family: 'Noto Serif Gurmukhi', 'Noto Sans Gurmukhi', 'Raavi', 'Kohinoor Gurmukhi', 'Gurmukhi MN', serif;
       }
     </style>
 

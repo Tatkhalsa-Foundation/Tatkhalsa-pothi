@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   Bookmark,
@@ -8,6 +8,7 @@ import {
   Keyboard,
   Layers,
   Search,
+  Shuffle,
   X,
 } from 'lucide-react';
 import { BANI_CATALOG } from '../data/baniCatalog';
@@ -20,8 +21,12 @@ import type {
   SearchResult,
   Shabad,
 } from '../types/pothi';
-import { transliterateGurmukhi, type DirectAngTarget } from '../utils/gurbaniSearch';
-import { pothiCorpusClient } from '../utils/pothiCorpusClient';
+import {
+  formatGranthSectionLabel,
+  transliterateGurmukhi,
+  type DirectAngTarget,
+} from '../utils/gurbaniSearch';
+import { pothiCorpusClient, type RandomShabadPayload } from '../utils/pothiCorpusClient';
 
 interface GurbaniSearcherProps {
   onOpenShabad: (shabadId: string, highlightTukId?: string) => void;
@@ -42,6 +47,12 @@ const GURMUKHI_KEYS = [
   'ਤ', 'ਥ', 'ਦ', 'ਧ', 'ਨ',
   'ਪ', 'ਫ', 'ਬ', 'ਭ', 'ਮ',
   'ਯ', 'ਰ', 'ਲ', 'ਵ', 'ੜ',
+];
+
+const GURMUKHI_MATRAS = [
+  'ਾ', 'ਿ', 'ੀ', 'ੁ', 'ੂ',
+  'ੇ', 'ੈ', 'ੋ', 'ੌ', 'ੰ',
+  'ਂ', 'ੱ', '੍', '਼', 'ੴ', '॥',
 ];
 
 const QUICK_EXAMPLES: Array<{ label: string; query: string; desc: string }> = [
@@ -88,10 +99,35 @@ export const GurbaniSearcher: React.FC<GurbaniSearcherProps> = ({
   const [isSearching, setIsSearching] = useState(false);
   const [showKeyboard, setShowKeyboard] = useState(false);
 
+  // Shabad of the Moment state
+  const [momentSeed, setMomentSeed] = useState(() => {
+    const now = new Date();
+    return now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
+  });
+  const [momentShabad, setMomentShabad] = useState<RandomShabadPayload | null>(null);
+
   // Direct Ang Jump Form state
   const [jumpGranth, setJumpGranth] = useState<GranthId>('sggs');
   const [jumpAngInput, setJumpAngInput] = useState('');
   const [jumpError, setJumpError] = useState<string | null>(null);
+
+  const loadMomentShabad = useCallback(
+    (seed: number, filter: GranthId | 'all') => {
+      let cancelled = false;
+      void pothiCorpusClient.getRandomShabad(seed, filter).then((payload) => {
+        if (!cancelled && payload) setMomentShabad(payload);
+      });
+      return () => {
+        cancelled = true;
+      };
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (query.trim()) return;
+    return loadMomentShabad(momentSeed, granthFilter);
+  }, [momentSeed, granthFilter, query, loadMomentShabad]);
 
   useEffect(() => {
     const trimmed = query.trim();
@@ -106,13 +142,13 @@ export const GurbaniSearcher: React.FC<GurbaniSearcherProps> = ({
     let cancelled = false;
     setIsSearching(true);
     const timer = setTimeout(() => {
-    pothiCorpusClient.search(trimmed, granthFilter).then((outcome) => {
-      if (cancelled) return;
-      setResults(outcome.results);
-      setDirectAng(outcome.directAng);
-      setElapsedMs(outcome.elapsedMs);
-      setIsSearching(false);
-    });
+      pothiCorpusClient.search(trimmed, granthFilter).then((outcome) => {
+        if (cancelled) return;
+        setResults(outcome.results);
+        setDirectAng(outcome.directAng);
+        setElapsedMs(outcome.elapsedMs);
+        setIsSearching(false);
+      });
     }, 250);
     return () => {
       cancelled = true;
@@ -120,21 +156,25 @@ export const GurbaniSearcher: React.FC<GurbaniSearcherProps> = ({
     };
   }, [query, granthFilter]);
 
-  const browseEntries = useMemo<Shabad[]>(() => BANI_CATALOG.map((b) => ({
-    id: `baani:${b.slug}`, granth: b.granthSource, ang: 0,
-    titleGurmukhi: b.nameGurmukhi, titleEnglish: b.nameEnglish,
-    raag: b.timeOfDay, author: `${b.lineCount} lines`, tuks: [], baaniId: b.slug,
-  })), []);
-
-  const queuedIds = useMemo(
-    () => new Set(queue.map((q) => q.sourceId)),
-    [queue],
+  const browseEntries = useMemo<Shabad[]>(
+    () =>
+      BANI_CATALOG.map((b) => ({
+        id: `baani:${b.slug}`,
+        granth: b.granthSource,
+        ang: 0,
+        titleGurmukhi: b.nameGurmukhi,
+        titleEnglish: b.nameEnglish,
+        raag: b.timeOfDay,
+        author: `${b.lineCount} lines`,
+        tuks: [],
+        baaniId: b.slug,
+      })),
+    [],
   );
 
-  const bookmarkedIds = useMemo(
-    () => new Set(bookmarks.map((b) => b.id)),
-    [bookmarks],
-  );
+  const queuedIds = useMemo(() => new Set(queue.map((q) => q.sourceId)), [queue]);
+
+  const bookmarkedIds = useMemo(() => new Set(bookmarks.map((b) => b.id)), [bookmarks]);
 
   const openCorpusEntry = (shabad: Shabad, highlightTukId?: string) => {
     if (shabad.baaniId) {
@@ -175,7 +215,7 @@ export const GurbaniSearcher: React.FC<GurbaniSearcherProps> = ({
       kind: 'shabad',
       titleGurmukhi: shabad.titleGurmukhi,
       titleEnglish: shabad.titleEnglish,
-      subtitle: `${meta.shortName} · ${meta.unitLabel} ${shabad.ang} · ${shabad.raag}`,
+      subtitle: `${meta.shortName} · ${meta.unitLabel} ${shabad.ang} · ${formatGranthSectionLabel(shabad.granth, shabad.raag, shabad.ang)}`,
       granth: shabad.granth,
       ang: shabad.ang,
       shabadId: shabad.id,
@@ -253,7 +293,7 @@ export const GurbaniSearcher: React.FC<GurbaniSearcherProps> = ({
                 setJumpGranth(e.target.value as GranthId);
                 setJumpError(null);
               }}
-              className="rounded-lg border pothi-divider bg-[var(--surface-canvas)] px-2.5 py-2 text-xs font-medium text-[var(--ink-primary)] min-h-[40px] max-w-[240px]"
+              className="rounded-lg border pothi-divider bg-[var(--surface-canvas)] px-2.5 py-2 text-xs font-medium text-[var(--ink-primary)] min-h-[40px] max-w-[230px]"
             >
               {GRANTH_LIST.map((g) => (
                 <option key={g.id} value={g.id}>
@@ -262,22 +302,36 @@ export const GurbaniSearcher: React.FC<GurbaniSearcherProps> = ({
               ))}
             </select>
 
-            <label htmlFor="jump-ang-input" className="sr-only">
-              Ang or Page number
-            </label>
-            <input
-              id="jump-ang-input"
-              type="number"
-              min={1}
-              max={GRANTH_CATALOG[jumpGranth].maxAng}
-              value={jumpAngInput}
-              onChange={(e) => {
-                setJumpAngInput(e.target.value);
-                setJumpError(null);
-              }}
-              placeholder={`${GRANTH_CATALOG[jumpGranth].unitLabel} 1–${GRANTH_CATALOG[jumpGranth].maxAng}`}
-              className="w-40 rounded-lg border pothi-divider bg-[var(--surface-canvas)] px-2.5 py-2 text-xs font-mono-nums text-[var(--ink-primary)] min-h-[40px]"
-            />
+            <div className="relative flex items-center">
+              <label htmlFor="jump-ang-input" className="sr-only">
+                Ang or Page number
+              </label>
+              <input
+                id="jump-ang-input"
+                type="text"
+                inputMode="numeric"
+                value={jumpAngInput}
+                onChange={(e) => {
+                  setJumpAngInput(e.target.value.replace(/[^\d]/g, ''));
+                  setJumpError(null);
+                }}
+                placeholder={`${GRANTH_CATALOG[jumpGranth].unitLabel} 1–${GRANTH_CATALOG[jumpGranth].maxAng}`}
+                className="w-44 sm:w-48 rounded-lg border pothi-divider bg-[var(--surface-canvas)] pl-3 pr-8 py-2 text-xs font-mono-nums text-[var(--ink-primary)] min-h-[40px]"
+              />
+              {jumpAngInput && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setJumpAngInput('');
+                    setJumpError(null);
+                  }}
+                  aria-label="Clear Ang jump number"
+                  className="absolute right-1.5 inline-flex h-6 w-6 items-center justify-center rounded text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
 
             <button
               type="submit"
@@ -312,8 +366,8 @@ export const GurbaniSearcher: React.FC<GurbaniSearcherProps> = ({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Type Gurmukhi first-letters (ਗਪਭਵ), exact Gurmukhi, Roman initials (snkp), phonetic (sat naam), or Ang (611)..."
-            className="w-full rounded-xl border pothi-divider bg-[var(--surface-canvas)] pl-12 pr-24 py-3.5 text-base font-gurmukhi-noto text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-2 focus:outline-[var(--accent-gold)]"
+            placeholder="Search Gurmukhi, Roman initials (snkp), or Ang (611)..."
+            className="w-full rounded-xl border pothi-divider bg-[var(--surface-canvas)] pl-12 pr-28 py-3.5 text-base font-gurmukhi-noto text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-2 focus:outline-[var(--accent-gold)]"
           />
           <div className="absolute right-2.5 flex items-center gap-1">
             {query && (
@@ -361,14 +415,14 @@ export const GurbaniSearcher: React.FC<GurbaniSearcherProps> = ({
           ))}
         </div>
 
-        {/* Virtual Gurmukhi First-Letter Keyboard */}
+        {/* Virtual Gurmukhi Consonants & Matras Keyboard */}
         {showKeyboard && (
           <div
-            aria-label="Gurmukhi First-Letter Keypad"
-            className="rounded-xl border pothi-divider bg-[var(--surface-subtle)] p-3.5 space-y-2.5"
+            aria-label="Gurmukhi Keypad"
+            className="rounded-xl border pothi-divider bg-[var(--surface-subtle)] p-3.5 space-y-3"
           >
             <div className="flex items-center justify-between text-xs text-[var(--ink-muted)]">
-              <span>Tap Gurmukhi base letters for instant first-letter search</span>
+              <span>Tap Gurmukhi letters &amp; Matras to compose or search</span>
               <button
                 type="button"
                 onClick={handleVirtualBackspace}
@@ -391,21 +445,39 @@ export const GurbaniSearcher: React.FC<GurbaniSearcherProps> = ({
                 </button>
               ))}
             </div>
+            <div className="pt-2 border-t pothi-divider">
+              <p className="text-[11px] font-medium text-[var(--ink-muted)] mb-1.5">
+                Vowel Signs &amp; Modifiers (Matras)
+              </p>
+              <div className="grid grid-cols-8 sm:grid-cols-12 md:grid-cols-16 gap-1.5">
+                {GURMUKHI_MATRAS.map((ch) => (
+                  <button
+                    key={ch}
+                    type="button"
+                    onClick={() => handleVirtualKey(ch)}
+                    aria-label={`Insert Gurmukhi mark ${ch}`}
+                    className="font-gurmukhi-noto h-9 rounded-lg border pothi-divider bg-[var(--surface-card)] text-base text-[var(--accent-gold)] hover:border-[var(--accent-gold)] hover:bg-[var(--accent-gold-soft)] cursor-pointer"
+                  >
+                    {ch}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         )}
 
-        {/* Granth Filter Tabs + Saved Bookmarks Filter */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t pothi-divider">
+        {/* Single Horizontal Scrollable Granth Filter Strip + Saved Filter */}
+        <div className="flex flex-nowrap items-center justify-between gap-2 pt-2 border-t pothi-divider overflow-x-auto pb-1">
           <div
             role="group"
             aria-label="Filter by Granth source"
-            className="flex flex-wrap items-center gap-1.5"
+            className="flex flex-nowrap items-center gap-1.5 shrink-0"
           >
             <button
               type="button"
               aria-pressed={granthFilter === 'all'}
               onClick={() => setGranthFilter('all')}
-              className={`rounded-lg px-3.5 py-2 text-xs font-medium whitespace-nowrap cursor-pointer min-h-[38px] ${
+              className={`rounded-lg px-3.5 py-2 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer min-h-[38px] ${
                 granthFilter === 'all'
                   ? 'bg-[var(--accent-navy)] text-white dark:text-[#0B1220]'
                   : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -421,7 +493,7 @@ export const GurbaniSearcher: React.FC<GurbaniSearcherProps> = ({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setGranthFilter(g.id)}
-                  className={`rounded-lg px-3.5 py-2 text-xs font-medium whitespace-nowrap cursor-pointer min-h-[38px] ${
+                  className={`rounded-lg px-3.5 py-2 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer min-h-[38px] ${
                     active
                       ? 'bg-[var(--accent-navy)] text-white dark:text-[#0B1220]'
                       : 'bg-[var(--surface-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -437,7 +509,7 @@ export const GurbaniSearcher: React.FC<GurbaniSearcherProps> = ({
             type="button"
             aria-pressed={savedOnly}
             onClick={() => setSavedOnly((v) => !v)}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium whitespace-nowrap cursor-pointer min-h-[38px] ${
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer min-h-[38px] ${
               savedOnly
                 ? 'border-[var(--accent-gold)] bg-[var(--accent-gold-soft)] text-[var(--ink-primary)]'
                 : 'pothi-divider text-[var(--ink-secondary)] hover:bg-[var(--surface-subtle)]'
@@ -477,123 +549,200 @@ export const GurbaniSearcher: React.FC<GurbaniSearcherProps> = ({
       )}
 
       {/* Results Section */}
-      <section aria-live="polite" className="space-y-4">
+      <section aria-live="polite" className="space-y-6">
         {!query.trim() ? (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-display text-xl font-semibold text-[var(--ink-primary)]">
-                {savedOnly
-                  ? 'Saved / Bookmarked Shabads & Baanis'
-                  : '29 Banis — full text from Pothi database'}
-              </h2>
-              <span className="text-xs text-[var(--ink-muted)] font-mono-nums">
-                {filteredBrowseCorpus.length} Banis · 141,264 lines in full database
-              </span>
-            </div>
+          <div className="space-y-6">
+            {/* Shabad of the Moment Card */}
+            {momentShabad && !savedOnly && (
+              <article
+                data-testid="shabad-of-the-moment"
+                className="rounded-2xl border border-[var(--accent-gold)]/60 pothi-surface p-6 space-y-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-[var(--accent-gold)]">
+                      Shabad of the Moment
+                    </p>
+                    <p className="text-xs text-[var(--ink-muted)] mt-0.5">
+                      {GRANTH_CATALOG[momentShabad.granth].fullName} ·{' '}
+                      {GRANTH_CATALOG[momentShabad.granth].unitLabel} {momentShabad.ang}
+                      {formatGranthSectionLabel(momentShabad.granth, momentShabad.raag, momentShabad.ang)
+                        ? ` · ${formatGranthSectionLabel(momentShabad.granth, momentShabad.raag, momentShabad.ang)}`
+                        : ''}
+                      {' · '}
+                      {momentShabad.author}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setMomentSeed((s) => s + 17)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border pothi-divider bg-[var(--surface-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--accent-gold)] cursor-pointer min-h-[36px]"
+                  >
+                    <Shuffle className="h-3.5 w-3.5 text-[var(--accent-gold)]" aria-hidden="true" />
+                    Another Shabad
+                  </button>
+                </div>
 
-            {filteredBrowseCorpus.length === 0 ? (
-              <div className="rounded-2xl border pothi-divider pothi-surface p-8 text-center space-y-2">
-                <p className="text-sm font-medium text-[var(--ink-primary)]">
-                  No saved bookmarks match this Granth filter yet.
-                </p>
-                <p className="text-xs text-[var(--ink-muted)]">
-                  Tap the Bookmark icon on any Shabad or Baani to save it here for instant access.
-                </p>
-              </div>
-            ) : (
-              <div className="divide-y pothi-divider rounded-2xl border pothi-divider pothi-surface">
-                {filteredBrowseCorpus.map((shabad) => {
-                  const isQueued = queuedIds.has(shabad.id);
-                  const isSaved = bookmarkedIds.has(getBookmarkKeyForShabad(shabad));
-                  const meta = GRANTH_CATALOG[shabad.granth];
-                  const openingGurmukhi = shabad.titleGurmukhi;
-                  return (
-                    <div
-                      key={shabad.id}
-                      className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[var(--surface-subtle)]/50"
+                <div className="space-y-1.5">
+                  {momentShabad.tuks.slice(0, 3).map((t) => (
+                    <p
+                      key={t.id}
+                      lang="pa"
+                      className="font-gurmukhi-noto text-xl leading-[1.75] text-[var(--ink-primary)]"
                     >
-                      <button
-                        type="button"
-                        onClick={() => openCorpusEntry(shabad)}
-                        className="text-left flex-1 min-w-0 cursor-pointer"
-                      >
-                        <p className="text-xs text-[var(--ink-muted)]">
-                          <span>{meta.shortName}</span>
-                          {!shabad.baaniId && !shabad.pothiId && (
-                            <>
-                              <span aria-hidden="true"> · </span>
-                              <span className="font-mono-nums">
-                                {meta.unitLabel} {shabad.ang}
-                              </span>
-                            </>
-                          )}
-                          <span aria-hidden="true"> · </span>
-                          <span>{shabad.raag}</span>
-                          <span aria-hidden="true"> · </span>
-                          <span>{shabad.author}</span>
-                        </p>
-                        <p
-                          lang="pa"
-                          className="mt-1.5 font-gurmukhi-noto text-xl font-medium text-[var(--ink-primary)]"
-                        >
-                          {openingGurmukhi}
-                        </p>
-                        {openingGurmukhi && (
-                          <p className="mt-1 text-sm text-[var(--accent-gold)]">
-                            {transliterateGurmukhi(openingGurmukhi)}
-                          </p>
-                        )}
-                      </button>
+                      {t.gurmukhi}
+                    </p>
+                  ))}
+                </div>
 
-                      <div className="flex flex-wrap items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => onToggleBookmark(makeBookmarkPayload(shabad))}
-                          aria-pressed={isSaved}
-                          aria-label={
-                            isSaved
-                              ? `Remove ${shabad.titleEnglish} from bookmarks`
-                              : `Bookmark ${shabad.titleEnglish}`
-                          }
-                          className={`inline-flex h-[38px] w-[38px] items-center justify-center rounded-lg border cursor-pointer ${
-                            isSaved
-                              ? 'border-[var(--accent-gold)] bg-[var(--accent-gold-soft)] text-[var(--accent-gold)]'
-                              : 'pothi-divider text-[var(--ink-muted)] hover:border-[var(--accent-gold)] hover:text-[var(--ink-primary)]'
-                          }`}
-                        >
-                          <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onEnqueueShabad(shabad)}
-                          aria-label={`Add ${shabad.titleEnglish} to queue`}
-                          className="inline-flex items-center gap-1.5 rounded-lg border pothi-divider px-3 py-2 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--accent-gold)] hover:text-[var(--ink-primary)] cursor-pointer min-h-[38px]"
-                        >
-                          {isQueued ? (
-                            <>
-                              <Check className="h-3.5 w-3.5 text-[var(--accent-gold)]" aria-hidden="true" />
-                              Queued
-                            </>
-                          ) : (
-                            <>
-                              <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-                              Queue
-                            </>
-                          )}
-                        </button>
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t pothi-divider">
+                  <button
+                    type="button"
+                    onClick={() => onOpenAng(momentShabad.granth, momentShabad.ang)}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-navy)] px-4 py-2 text-xs font-medium text-white dark:text-[#0B1220] hover:bg-[var(--accent-navy-hover)] cursor-pointer min-h-[38px]"
+                  >
+                    <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                    Read at {GRANTH_CATALOG[momentShabad.granth].unitLabel} {momentShabad.ang}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onEnqueueShabad({
+                        id: `ang-${momentShabad.granth}-${momentShabad.ang}`,
+                        granth: momentShabad.granth,
+                        ang: momentShabad.ang,
+                        titleGurmukhi: momentShabad.titleGurmukhi,
+                        titleEnglish: momentShabad.titleEnglish,
+                        raag: formatGranthSectionLabel(momentShabad.granth, momentShabad.raag, momentShabad.ang),
+                        author: momentShabad.author,
+                        tuks: momentShabad.tuks,
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-lg border pothi-divider px-3 py-2 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--accent-gold)] hover:text-[var(--ink-primary)] cursor-pointer min-h-[38px]"
+                  >
+                    <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+                    Add to Queue
+                  </button>
+                </div>
+              </article>
+            )}
+
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-display text-xl font-semibold text-[var(--ink-primary)]">
+                  {savedOnly
+                    ? 'Saved / Bookmarked Shabads & Baanis'
+                    : '29 Banis — full text from Pothi database'}
+                </h2>
+                <span className="text-xs text-[var(--ink-muted)] font-mono-nums">
+                  {filteredBrowseCorpus.length} Banis · 141,264 lines in full database
+                </span>
+              </div>
+
+              {filteredBrowseCorpus.length === 0 ? (
+                <div className="rounded-2xl border pothi-divider pothi-surface p-8 text-center space-y-2">
+                  <p className="text-sm font-medium text-[var(--ink-primary)]">
+                    No saved bookmarks match this Granth filter yet.
+                  </p>
+                  <p className="text-xs text-[var(--ink-muted)]">
+                    Tap the Bookmark icon on any Shabad or Baani to save it here for instant access.
+                  </p>
+                </div>
+              ) : (
+                <div className="divide-y pothi-divider rounded-2xl border pothi-divider pothi-surface">
+                  {filteredBrowseCorpus.map((shabad) => {
+                    const isQueued = queuedIds.has(shabad.id);
+                    const isSaved = bookmarkedIds.has(getBookmarkKeyForShabad(shabad));
+                    const meta = GRANTH_CATALOG[shabad.granth];
+                    const openingGurmukhi = shabad.titleGurmukhi;
+                    return (
+                      <div
+                        key={shabad.id}
+                        className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[var(--surface-subtle)]/50"
+                      >
                         <button
                           type="button"
                           onClick={() => openCorpusEntry(shabad)}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-navy)] px-3.5 py-2 text-xs font-medium text-white dark:text-[#0B1220] hover:bg-[var(--accent-navy-hover)] cursor-pointer min-h-[38px]"
+                          className="text-left flex-1 min-w-0 cursor-pointer"
                         >
-                          Open
+                          <p className="text-xs text-[var(--ink-muted)]">
+                            <span>{meta.shortName}</span>
+                            {!shabad.baaniId && !shabad.pothiId && (
+                              <>
+                                <span aria-hidden="true"> · </span>
+                                <span className="font-mono-nums">
+                                  {meta.unitLabel} {shabad.ang}
+                                </span>
+                              </>
+                            )}
+                            <span aria-hidden="true"> · </span>
+                            <span>{shabad.raag}</span>
+                            <span aria-hidden="true"> · </span>
+                            <span>{shabad.author}</span>
+                          </p>
+                          <p
+                            lang="pa"
+                            className="mt-1.5 font-gurmukhi-noto text-xl font-medium text-[var(--ink-primary)]"
+                          >
+                            {openingGurmukhi}
+                          </p>
+                          {openingGurmukhi && (
+                            <p className="mt-1 text-sm text-[var(--accent-gold)]">
+                              {transliterateGurmukhi(openingGurmukhi)}
+                            </p>
+                          )}
                         </button>
+
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => onToggleBookmark(makeBookmarkPayload(shabad))}
+                            aria-pressed={isSaved}
+                            aria-label={
+                              isSaved
+                                ? `Remove ${shabad.titleEnglish} from bookmarks`
+                                : `Bookmark ${shabad.titleEnglish}`
+                            }
+                            className={`inline-flex h-[38px] w-[38px] items-center justify-center rounded-lg border cursor-pointer ${
+                              isSaved
+                                ? 'border-[var(--accent-gold)] bg-[var(--accent-gold-soft)] text-[var(--accent-gold)]'
+                                : 'pothi-divider text-[var(--ink-muted)] hover:border-[var(--accent-gold)] hover:text-[var(--ink-primary)]'
+                            }`}
+                          >
+                            <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onEnqueueShabad(shabad)}
+                            aria-label={`Add ${shabad.titleEnglish} to queue`}
+                            className="inline-flex items-center gap-1.5 rounded-lg border pothi-divider px-3 py-2 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--accent-gold)] hover:text-[var(--ink-primary)] cursor-pointer min-h-[38px]"
+                          >
+                            {isQueued ? (
+                              <>
+                                <Check className="h-3.5 w-3.5 text-[var(--accent-gold)]" aria-hidden="true" />
+                                Queued
+                              </>
+                            ) : (
+                              <>
+                                <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+                                Queue
+                              </>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openCorpusEntry(shabad)}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-navy)] px-3.5 py-2 text-xs font-medium text-white dark:text-[#0B1220] hover:bg-[var(--accent-navy-hover)] cursor-pointer min-h-[38px]"
+                          >
+                            Open
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         ) : (
           <div className="space-y-4">
@@ -624,6 +773,7 @@ export const GurbaniSearcher: React.FC<GurbaniSearcherProps> = ({
                   const isQueued = queuedIds.has(`ang-${res.granth}-${res.ang}`);
                   const isSaved = bookmarkedIds.has(`ang:${res.granth}:${res.ang}`);
                   const meta = GRANTH_CATALOG[res.granth];
+                  const sectionLabel = formatGranthSectionLabel(res.granth, res.raag, res.ang);
 
                   const handleOpen = () => {
                     if (res.ang > 0) onOpenAng(res.granth, res.ang, res.tukId);
@@ -632,9 +782,14 @@ export const GurbaniSearcher: React.FC<GurbaniSearcherProps> = ({
                   const handleQueue = () => {
                     void pothiCorpusClient.getAng(res.granth, Math.max(1, res.ang)).then((payload) => {
                       onEnqueueShabad({
-                        id: `ang-${res.granth}-${res.ang}`, granth: res.granth, ang: res.ang,
-                        titleGurmukhi: payload.headingGurmukhi, titleEnglish: payload.headingEnglish,
-                        raag: payload.raag, author: payload.author, tuks: payload.tuks,
+                        id: `ang-${res.granth}-${res.ang}`,
+                        granth: res.granth,
+                        ang: res.ang,
+                        titleGurmukhi: payload.headingGurmukhi,
+                        titleEnglish: payload.headingEnglish,
+                        raag: payload.raag,
+                        author: payload.author,
+                        tuks: payload.tuks,
                       });
                     });
                   };
@@ -663,8 +818,12 @@ export const GurbaniSearcher: React.FC<GurbaniSearcherProps> = ({
                               </span>
                             </>
                           )}
-                          <span aria-hidden="true"> · </span>
-                          <span>{res.raag}</span>
+                          {sectionLabel && (
+                            <>
+                              <span aria-hidden="true"> · </span>
+                              <span>{sectionLabel}</span>
+                            </>
+                          )}
                           <span aria-hidden="true"> · </span>
                           <span>{res.author}</span>
                         </p>
@@ -690,41 +849,47 @@ export const GurbaniSearcher: React.FC<GurbaniSearcherProps> = ({
                           Open Shabad
                         </button>
                         <div className="flex items-center gap-1.5">
-                          {(
-                            <button
-                              type="button"
-                              onClick={() => onToggleBookmark({ id: `ang:${res.granth}:${res.ang}`, kind: 'ang', titleGurmukhi: res.matchedTuk.gurmukhi, titleEnglish: res.titleEnglish, subtitle: `${meta.shortName} · ${meta.unitLabel} ${res.ang}`, granth: res.granth, ang: res.ang })}
-                              aria-pressed={isSaved}
-                              aria-label={isSaved ? 'Remove bookmark' : 'Bookmark Shabad'}
-                              className={`inline-flex h-[36px] w-[36px] items-center justify-center rounded-lg border cursor-pointer ${
-                                isSaved
-                                  ? 'border-[var(--accent-gold)] bg-[var(--accent-gold-soft)] text-[var(--accent-gold)]'
-                                  : 'pothi-divider text-[var(--ink-muted)] hover:border-[var(--accent-gold)]'
-                              }`}
-                            >
-                              <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
-                          )}
-                          {(
-                            <button
-                              type="button"
-                              onClick={handleQueue}
-                              aria-label="Add to queue"
-                              className="inline-flex items-center gap-1.5 rounded-lg border pothi-divider px-2.5 py-2 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--accent-gold)] hover:text-[var(--ink-primary)] cursor-pointer min-h-[36px] whitespace-nowrap"
-                            >
-                              {isQueued ? (
-                                <>
-                                  <Check className="h-3.5 w-3.5 text-[var(--accent-gold)]" aria-hidden="true" />
-                                  Queued
-                                </>
-                              ) : (
-                                <>
-                                  <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-                                  Queue
-                                </>
-                              )}
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onToggleBookmark({
+                                id: `ang:${res.granth}:${res.ang}`,
+                                kind: 'ang',
+                                titleGurmukhi: res.matchedTuk.gurmukhi,
+                                titleEnglish: res.titleEnglish,
+                                subtitle: `${meta.shortName} · ${meta.unitLabel} ${res.ang}`,
+                                granth: res.granth,
+                                ang: res.ang,
+                              })
+                            }
+                            aria-pressed={isSaved}
+                            aria-label={isSaved ? 'Remove bookmark' : 'Bookmark Shabad'}
+                            className={`inline-flex h-[36px] w-[36px] items-center justify-center rounded-lg border cursor-pointer ${
+                              isSaved
+                                ? 'border-[var(--accent-gold)] bg-[var(--accent-gold-soft)] text-[var(--accent-gold)]'
+                                : 'pothi-divider text-[var(--ink-muted)] hover:border-[var(--accent-gold)]'
+                            }`}
+                          >
+                            <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleQueue}
+                            aria-label="Add to queue"
+                            className="inline-flex items-center gap-1.5 rounded-lg border pothi-divider px-2.5 py-2 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--accent-gold)] hover:text-[var(--ink-primary)] cursor-pointer min-h-[36px] whitespace-nowrap"
+                          >
+                            {isQueued ? (
+                              <>
+                                <Check className="h-3.5 w-3.5 text-[var(--accent-gold)]" aria-hidden="true" />
+                                Queued
+                              </>
+                            ) : (
+                              <>
+                                <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+                                Queue
+                              </>
+                            )}
+                          </button>
                         </div>
                       </div>
                     </div>

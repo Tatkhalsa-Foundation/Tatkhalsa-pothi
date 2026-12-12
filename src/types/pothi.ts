@@ -23,14 +23,19 @@ export interface SimranState {
   hapticsEnabled: boolean;
 }
 
+export type LineSpacingMode = 'compact' | 'comfortable' | 'spacious';
+
 export type AppRoute =
   | '/'
+  | '/pothis'
+  | '/gutka'
   | '/searcher'
   | '/gurbani'
-  | '/gutka'
   | '/reader'
+  | '/sehaj-paath'
   | '/simran'
-  | '/pothi-present';
+  | '/pothi-present'
+  | '/settings';
 
 export interface VishraamMark {
   /** Zero-based index of the word in the Pad Ched Tuk */
@@ -127,14 +132,48 @@ export interface ReaderSettings {
   showTransliteration: boolean;
   /** Lazy-loaded public-domain Teeka/Arth (tatkhalsa_pothi_teeka_pd.sqlite), OFF by default */
   showTeeka: boolean;
+  /** Coloured Vishraam pause markers */
+  showVishraam: boolean;
   fontFamily: GurmukhiFont;
   fontSize: number;
+  lineSpacing: LineSpacingMode;
   theme: ThemeMode;
+  /** Keep screen awake via Wake Lock API during reading/presentation */
+  keepScreenAwake: boolean;
   /** Warns before accidental browser reload/exit during active Paath */
   paathExitGuard: boolean;
 }
 
 export type SehajPaathProgress = Record<GranthId, number>;
+
+export interface SehajStats {
+  streakDays: number;
+  lastReadDateKey: string;
+  totalAngsRead: number;
+  completedPaaths: number;
+  visitedAngKeys: string[];
+}
+
+export interface CustomPothiItem {
+  id: string;
+  kind: 'baani' | 'ang' | 'shabad';
+  titleGurmukhi: string;
+  titleEnglish: string;
+  subtitle: string;
+  granth: GranthId;
+  ang?: number;
+  baaniId?: string;
+  shabadId?: string;
+}
+
+export interface CustomPothi {
+  id: string;
+  name: string;
+  description: string;
+  items: CustomPothiItem[];
+  createdAt: number;
+  updatedAt: number;
+}
 
 export interface QueueItem {
   id: string;
@@ -159,6 +198,7 @@ export interface BookmarkItem {
   shabadId?: string;
   baaniId?: string;
   pothiId?: string;
+  folder?: string;
   savedAt: number;
 }
 

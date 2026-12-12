@@ -25,6 +25,7 @@ interface SundarGutkaProps {
   onOpenArdaas: (pothiId: string) => void;
   onEnqueueBaani: (baani: BaaniCollection, pothi: SampardaiPothi) => void;
   queue: QueueItem[];
+  embedded?: boolean;
 }
 
 export const SundarGutka: React.FC<SundarGutkaProps> = ({
@@ -34,6 +35,7 @@ export const SundarGutka: React.FC<SundarGutkaProps> = ({
   onOpenArdaas,
   onEnqueueBaani,
   queue,
+  embedded = false,
 }) => {
   const [showAllPothis, setShowAllPothis] = useState(false);
 
@@ -47,7 +49,13 @@ export const SundarGutka: React.FC<SundarGutkaProps> = ({
   const ardaasPreviewGurmukhi = activePothi.ardaas.tuks[3]?.gurmukhi ?? '';
 
   return (
-    <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 md:py-10 space-y-10">
+    <div
+      className={
+        embedded
+          ? 'space-y-8'
+          : 'mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8 md:py-10 space-y-10'
+      }
+    >
       {/* Header + Prominent Pothi Version Switcher */}
       <section className="rounded-2xl border pothi-divider pothi-surface p-6 sm:p-8 space-y-6">
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6">
@@ -55,9 +63,15 @@ export const SundarGutka: React.FC<SundarGutkaProps> = ({
             <p className="text-xs font-semibold uppercase tracking-wider text-[var(--accent-gold)]">
               Isolated Sampardai Pothi · {String(activePothi.index).padStart(2, '0')} of 15
             </p>
-            <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[var(--ink-primary)]">
-              Sundar Gutka &amp; Nitnem
-            </h1>
+            {embedded ? (
+              <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[var(--ink-primary)]">
+                15 Isolated Sampardai Maryadas
+              </h2>
+            ) : (
+              <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[var(--ink-primary)]">
+                Sundar Gutka &amp; Nitnem
+              </h1>
+            )}
             <p className="text-sm text-[var(--ink-secondary)]">
               Switch between 15 isolated Sampardai Pothis below. Baani sequence (beginning with Japneesan), Manglacharan, Chaupai/Rehras Maryada notes, and Sampardai Ardaas remain strictly isolated to your selected tradition.
             </p>

@@ -193,3 +193,45 @@ test('sanitizeReaderSettings strips legacy fonts and sanitizeSehajProgress defau
   assert.equal(HOME_NITNEM_META[0].nameEnglish, 'Japneesan');
 });
 
+test('reader defaults keep Phonetic and Teeka OFF and stats/backup helpers persist accurately', async () => {
+  const {
+    DEFAULT_SEHAJ_STATS,
+    buildBackupPayload,
+    parseBackupPayload,
+    recordAngReadStats,
+  } = await import('./pothiCoreState');
+
+  // Gurmukhi-only default requirement
+  assert.equal(DEFAULT_READER_SETTINGS.showTransliteration, false);
+  assert.equal(DEFAULT_READER_SETTINGS.showTeeka, false);
+  assert.equal(DEFAULT_READER_SETTINGS.showVishraam, false);
+  assert.equal(DEFAULT_READER_SETTINGS.lineSpacing, 'comfortable');
+
+  let stats = { ...DEFAULT_SEHAJ_STATS };
+  stats = recordAngReadStats(stats, 'sggs', 1, '2026-12-10');
+  assert.equal(stats.streakDays, 1);
+  assert.equal(stats.totalAngsRead, 1);
+  // Same day, duplicate Ang does not double count
+  stats = recordAngReadStats(stats, 'sggs', 1, '2026-12-10');
+  assert.equal(stats.totalAngsRead, 1);
+  // Next consecutive day increments streak and reads new Ang
+  stats = recordAngReadStats(stats, 'sggs', 1430, '2026-12-11');
+  assert.equal(stats.streakDays, 2);
+  assert.equal(stats.totalAngsRead, 2);
+  assert.equal(stats.completedPaaths, 1);
+
+  const bundle = buildBackupPayload({
+    activePothiId: 'buddha-dal',
+    settings: DEFAULT_READER_SETTINGS,
+    sehajProgress: DEFAULT_SEHAJ_PROGRESS,
+    sehajStats: stats,
+    bookmarks: [],
+    customPothis: [],
+  });
+  const parsed = parseBackupPayload(JSON.stringify(bundle));
+  assert.ok(parsed);
+  assert.equal(parsed.activePothiId, 'buddha-dal');
+  assert.equal(parsed.sehajStats?.completedPaaths, 1);
+  assert.equal(parsed.settings?.fontFamily, 'Noto Sans Gurmukhi');
+});
+

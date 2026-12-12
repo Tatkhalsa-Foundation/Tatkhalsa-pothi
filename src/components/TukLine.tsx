@@ -1,12 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import type { GurmukhiFont, Tuk } from '../types/pothi';
-import { toLarivaar, transliterateGurmukhi } from '../utils/gurbaniSearch';
+import type { GurmukhiFont, LineSpacingMode, Tuk } from '../types/pothi';
+import {
+  toLarivaarWords,
+  tokenizeWithVishraam,
+  transliterateGurmukhi,
+} from '../utils/gurbaniSearch';
 
 interface TukLineProps {
   tuk: Tuk;
   larivaar: boolean;
   showTransliteration: boolean;
   showTeeka?: boolean;
+  showVishraam?: boolean;
+  lineSpacing?: LineSpacingMode;
   teekaText?: string;
   fontFamily?: GurmukhiFont;
   fontSize: number;
@@ -15,11 +21,19 @@ interface TukLineProps {
   onSelect?: () => void;
 }
 
+const SPACING_CLASSES: Record<LineSpacingMode, { article: string; text: string }> = {
+  compact: { article: 'py-3', text: 'leading-[1.55]' },
+  comfortable: { article: 'py-5', text: 'leading-[1.85]' },
+  spacious: { article: 'py-7', text: 'leading-[2.15]' },
+};
+
 export const TukLine: React.FC<TukLineProps> = ({
   tuk,
   larivaar,
   showTransliteration,
   showTeeka = false,
+  showVishraam = false,
+  lineSpacing = 'comfortable',
   teekaText,
   fontFamily = 'Noto Sans Gurmukhi',
   fontSize,
@@ -40,9 +54,15 @@ export const TukLine: React.FC<TukLineProps> = ({
     fontFamily === 'Noto Serif Gurmukhi'
       ? 'font-gurmukhi-serif'
       : 'font-gurmukhi-noto';
+  const spacing = SPACING_CLASSES[lineSpacing] ?? SPACING_CLASSES.comfortable;
 
   const phoneticRoman = showTransliteration ? transliterateGurmukhi(tuk.gurmukhi) : '';
   const resolvedTeeka = teekaText || tuk.faridkotTeeka;
+  const larivaarWords = renderLarivaar ? toLarivaarWords(tuk.gurmukhi) : [];
+  const vishraamTokens =
+    !renderLarivaar && showVishraam
+      ? tokenizeWithVishraam(tuk.gurmukhi, tuk.inHouseVishraam)
+      : null;
 
   const handleActivate = () => {
     if (larivaar) {
@@ -74,7 +94,7 @@ export const TukLine: React.FC<TukLineProps> = ({
       }
       onClick={isInteractive ? handleActivate : undefined}
       onKeyDown={isInteractive ? handleKeyDown : undefined}
-      className={`py-5 border-b pothi-divider last:border-b-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-gold)] ${
+      className={`${spacing.article} border-b pothi-divider last:border-b-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-gold)] ${
         highlighted || peekPadChed
           ? 'bg-[var(--accent-gold-soft)] -mx-4 px-4 rounded-xl border-transparent'
           : ''
@@ -85,10 +105,35 @@ export const TukLine: React.FC<TukLineProps> = ({
       <p
         lang="pa"
         data-testid="tuk-gurmukhi"
-        className={`${gurmukhiFontClass} ${renderLarivaar ? 'larivaar-mode' : ''} leading-[1.85] text-[var(--ink-primary)] break-words`}
+        className={`${gurmukhiFontClass} ${renderLarivaar ? 'larivaar-mode break-normal' : 'break-words'} ${spacing.text} text-[var(--ink-primary)]`}
         style={{ fontSize: `${fontSize}px` }}
       >
-        {renderLarivaar ? toLarivaar(tuk.gurmukhi) : tuk.gurmukhi}
+        {renderLarivaar ? (
+          larivaarWords.map((word, idx) => (
+            <React.Fragment key={`${tuk.id}-lw-${idx}`}>
+              {word}
+              <wbr />
+            </React.Fragment>
+          ))
+        ) : vishraamTokens ? (
+          vishraamTokens.map((tok, idx) => {
+            const isDandaPause = tok.word === '॥' || tok.word === '।';
+            const cls =
+              tok.vishraamType === 'primary' || isDandaPause
+                ? 'text-[var(--accent-gold)] font-semibold'
+                : tok.vishraamType === 'secondary'
+                  ? 'text-emerald-700 dark:text-emerald-300 underline decoration-dotted underline-offset-4'
+                  : '';
+            return (
+              <React.Fragment key={`${tuk.id}-vt-${idx}`}>
+                {idx > 0 ? ' ' : ''}
+                {cls ? <span className={cls}>{tok.word}</span> : tok.word}
+              </React.Fragment>
+            );
+          })
+        ) : (
+          tuk.gurmukhi
+        )}
       </p>
 
       {larivaar && peekPadChed && (
