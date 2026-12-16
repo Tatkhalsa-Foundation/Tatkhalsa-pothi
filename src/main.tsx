@@ -70,7 +70,7 @@ if (typeof window !== 'undefined') {
         .catch(() => {});
     }
 
-    if ('serviceWorker' in navigator) {
+    if ('serviceWorker' in navigator && import.meta.env.PROD) {
       const hadController = Boolean(navigator.serviceWorker.controller);
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (!hadController) return;

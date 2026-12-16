@@ -12,6 +12,21 @@ async function startServer(): Promise<void> {
   const app = express();
   app.disable('x-powered-by');
 
+  app.use((_req: Request, res: Response, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
+    if (IS_PROD) {
+      res.setHeader(
+        'Content-Security-Policy',
+        "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests",
+      );
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
+      res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    }
+    next();
+  });
+
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json({
       status: 'ok',
@@ -41,6 +56,18 @@ async function startServer(): Promise<void> {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
+    const allowedPrerenderRoutes = new Set([
+      'pothis',
+      'searcher',
+      'gurbani',
+      'gutka',
+      'reader',
+      'sehaj-paath',
+      'simran',
+      'pothi-present',
+      'settings',
+    ]);
+
     app.use(
       '/assets',
       express.static(path.join(distDir, 'assets'), {
@@ -49,10 +76,36 @@ async function startServer(): Promise<void> {
         fallthrough: false,
       }),
     );
-    app.use(express.static(distDir, { index: false }));
 
     app.use((req: Request, res: Response, next) => {
-      if (req.method !== 'GET' || req.path.startsWith('/api/')) {
+      if ((req.method !== 'GET' && req.method !== 'HEAD') || req.path.startsWith('/api/')) {
+        next();
+        return;
+      }
+      if (req.path.startsWith('/data/')) {
+        next();
+        return;
+      }
+      const cleanSeg = req.path.replace(/^\/+|\/+$/g, '');
+      if (cleanSeg === '' || allowedPrerenderRoutes.has(cleanSeg)) {
+        const candidateHtml =
+          cleanSeg === ''
+            ? path.join(distDir, 'index.html')
+            : path.join(distDir, cleanSeg, 'index.html');
+        const resolvedHtml = fs.existsSync(candidateHtml)
+          ? candidateHtml
+          : path.join(distDir, 'index.html');
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0');
+        res.sendFile(resolvedHtml);
+        return;
+      }
+      next();
+    });
+
+    app.use(express.static(distDir, { index: false, redirect: false }));
+
+    app.use((req: Request, res: Response, next) => {
+      if ((req.method !== 'GET' && req.method !== 'HEAD') || req.path.startsWith('/api/')) {
         next();
         return;
       }
@@ -60,24 +113,8 @@ async function startServer(): Promise<void> {
         res.status(404).end();
         return;
       }
-      const cleanSeg = req.path.replace(/^\/+|\/+$/g, '');
-      const allowedPrerenderRoutes = new Set([
-        'searcher',
-        'gurbani',
-        'gutka',
-        'reader',
-        'simran',
-        'pothi-present',
-      ]);
-      const candidateHtml = allowedPrerenderRoutes.has(cleanSeg)
-        ? path.join(distDir, cleanSeg, 'index.html')
-        : path.join(distDir, 'index.html');
-      const resolvedHtml = fs.existsSync(candidateHtml)
-        ? candidateHtml
-        : path.join(distDir, 'index.html');
-
       res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0');
-      res.sendFile(resolvedHtml);
+      res.sendFile(path.join(distDir, 'index.html'));
     });
   }
 
