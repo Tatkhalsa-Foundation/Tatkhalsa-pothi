@@ -10,6 +10,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
+      injectRegister: false,
       includeAssets: [],
       manifest: {
         id: '/',
@@ -78,7 +79,7 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,webp,woff,woff2,json}'],
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,webp,avif,woff,woff2,json}'],
         globIgnores: ['**/data/**'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [
@@ -171,6 +172,9 @@ export default defineConfig({
             ) {
               return 'vendor-react';
             }
+          }
+          if (id.includes('/src/data/granthCatalog')) {
+            return 'granth-catalog';
           }
           if (
             id.includes('/src/data/sampardaiPothis') ||

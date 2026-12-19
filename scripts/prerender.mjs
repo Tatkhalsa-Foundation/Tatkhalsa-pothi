@@ -154,17 +154,17 @@ function injectRouteMetadata(html, route) {
       `<link rel="preload" as="style" ${attrs} onload="this.onload=null;this.rel='stylesheet'" /><noscript data-prerender="css-fallback"><link rel="stylesheet" ${attrs} /></noscript>`,
   );
 
-  // Preload the hashed hero WebP LCP image right after viewport meta on the home route for earliest discovery
+  // Preload responsive AVIF hero LCP image right after viewport meta on the home route for earliest discovery
   if (route.path === '/') {
     const assetsDir = path.join(distDir, 'assets');
     if (fs.existsSync(assetsDir)) {
-      const heroWebp = fs
-        .readdirSync(assetsDir)
-        .find((f) => /^hero_pothi_parchment.*\.webp$/i.test(f));
-      if (heroWebp && !out.includes(heroWebp)) {
+      const files = fs.readdirSync(assetsDir);
+      const heroAvif480 = files.find((f) => /^hero_pothi_parchment_480.*\.avif$/i.test(f));
+      const heroAvif800 = files.find((f) => /^hero_pothi_parchment_800.*\.avif$/i.test(f));
+      if (heroAvif480 && heroAvif800 && !out.includes(heroAvif480)) {
         out = out.replace(
           /(<meta\s+name="viewport"[^>]*\/>)/i,
-          `$1\n    <link rel="preload" as="image" href="/assets/${heroWebp}" type="image/webp" fetchpriority="high" />`,
+          `$1\n    <link rel="preload" as="image" type="image/avif" imagesrcset="/assets/${heroAvif480} 480w, /assets/${heroAvif800} 800w" imagesizes="(max-width: 480px) 480px, 800px" fetchpriority="high" />`,
         );
       }
     }

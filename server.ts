@@ -102,7 +102,21 @@ async function startServer(): Promise<void> {
       next();
     });
 
-    app.use(express.static(distDir, { index: false, redirect: false }));
+    app.use(
+      express.static(distDir, {
+        index: false,
+        redirect: false,
+        setHeaders(res, filePath) {
+          if (/\.(avif|webp|png|jpe?g|svg|ico|woff2?|wasm)$/i.test(filePath)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          } else if (/\.(xml|txt)$/i.test(filePath)) {
+            res.setHeader('Cache-Control', 'public, max-age=3600');
+          } else if (/(?:^|[\\/])(sw|registerSW)\.js$/i.test(filePath)) {
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0');
+          }
+        },
+      }),
+    );
 
     app.use((req: Request, res: Response, next) => {
       if ((req.method !== 'GET' && req.method !== 'HEAD') || req.path.startsWith('/api/')) {

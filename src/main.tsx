@@ -83,19 +83,14 @@ if (typeof window !== 'undefined') {
         window.location.reload();
       });
 
-      import('virtual:pwa-register')
-        .then(({ registerSW }) => {
-          registerSW({
-            immediate: true,
-            onRegisteredSW(_swUrl, registration) {
-              registration?.update().catch(() => {});
-            },
-            onRegisterError() {
-              // Non-fatal in preview iframes or restricted environments
-            },
-          });
+      navigator.serviceWorker
+        .register('/sw.js', { scope: '/' })
+        .then((registration) => {
+          registration.update().catch(() => {});
         })
-        .catch(() => {});
+        .catch(() => {
+          // Non-fatal in preview iframes or restricted environments
+        });
     }
   };
 

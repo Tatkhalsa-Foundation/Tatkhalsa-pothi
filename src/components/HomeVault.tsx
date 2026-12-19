@@ -14,8 +14,11 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import heroParchmentImg from '../assets/images/hero_pothi_parchment.webp';
-import { GRANTH_CATALOG } from '../data/gurbaniCorpus';
+import heroParchmentAvif480 from '../assets/images/hero_pothi_parchment_480.avif';
+import heroParchmentAvif800 from '../assets/images/hero_pothi_parchment_800.avif';
+import heroParchmentWebp480 from '../assets/images/hero_pothi_parchment_480.webp';
+import heroParchmentWebp800 from '../assets/images/hero_pothi_parchment_800.webp';
+import { GRANTH_CATALOG } from '../data/granthCatalog';
 import { HOME_SAMPARDAI_POTHIS, getHomePothiById, getOrderedHomeNitnemForPothi } from '../data/homeMeta';
 import type {
   AppRoute,
@@ -162,18 +165,30 @@ export const HomeVault: React.FC<HomeVaultProps> = ({
         className="relative overflow-hidden rounded-2xl border pothi-divider pothi-surface p-6 sm:p-8 space-y-6"
       >
         {!heroImgFailed && (
-          <img
-            src={heroParchmentImg}
-            alt=""
-            aria-hidden="true"
-            width={800}
-            height={446}
-            fetchPriority="high"
-            decoding="sync"
-            referrerPolicy="no-referrer"
-            onError={() => setHeroImgFailed(true)}
-            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-18 dark:opacity-10"
-          />
+          <picture className="pointer-events-none absolute inset-0 block h-full w-full">
+            <source
+              type="image/avif"
+              srcSet={`${heroParchmentAvif480} 480w, ${heroParchmentAvif800} 800w`}
+              sizes="(max-width: 480px) 480px, 800px"
+            />
+            <source
+              type="image/webp"
+              srcSet={`${heroParchmentWebp480} 480w, ${heroParchmentWebp800} 800w`}
+              sizes="(max-width: 480px) 480px, 800px"
+            />
+            <img
+              src={heroParchmentWebp800}
+              alt=""
+              aria-hidden="true"
+              width={800}
+              height={446}
+              fetchPriority="high"
+              decoding="sync"
+              referrerPolicy="no-referrer"
+              onError={() => setHeroImgFailed(true)}
+              className="h-full w-full object-cover opacity-18 dark:opacity-10"
+            />
+          </picture>
         )}
         <div
           aria-hidden="true"

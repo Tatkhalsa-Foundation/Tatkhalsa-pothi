@@ -3,9 +3,7 @@ import { Footer } from './components/Footer';
 import { HomeVault } from './components/HomeVault';
 import { Navbar } from './components/Navbar';
 import { OfflineIndicator } from './components/PWAInstallButton';
-import { QueueDrawer } from './components/QueueDrawer';
-import { GRANTH_CATALOG, GURBANI_CORPUS } from './data/gurbaniCorpus';
-import { BANI_CATALOG } from './data/baniCatalog';
+import { GRANTH_CATALOG } from './data/granthCatalog';
 import type {
   AppRoute,
   BaaniCollection,
@@ -23,26 +21,27 @@ import type {
   Shabad,
 } from './types/pothi';
 import { pothiCorpusClient } from './utils/pothiCorpusClient';
-import { type PothiBackupBundle } from './utils/pothiCoreState';
 import {
   DEFAULT_READER_SETTINGS,
   DEFAULT_SEHAJ_PROGRESS,
   DEFAULT_SEHAJ_STATS,
+  type PothiBackupBundle,
   enqueueQueueItem,
-  getPothiById,
   moveQueueItem,
   recordAngReadStats,
   recordHistoryEntry,
   removeBookmark,
   removeQueueItem,
-  resolveBaaniForPothi,
   sanitizeReaderSettings,
   sanitizeSehajProgress,
   sanitizeSehajStats,
   toggleBookmark,
   updateGranthAng,
-} from './utils/pothiState';
+} from './utils/pothiCoreState';
 
+const QueueDrawer = lazy(() =>
+  import('./components/QueueDrawer').then((m) => ({ default: m.QueueDrawer })),
+);
 const GurbaniSearcher = lazy(() =>
   import('./components/GurbaniSearcher').then((m) => ({ default: m.GurbaniSearcher })),
 );
@@ -492,17 +491,19 @@ export const App: React.FC = () => {
         );
       };
 
-      const found = GURBANI_CORPUS.find((s) => s.id === shabadId);
-      if (found) {
-        recordShabadHistory(found);
-      } else {
-        import('./data/fullSearchCorpus')
-          .then(({ FULL_SEARCH_CORPUS }) => {
+      void import('./data/gurbaniCorpus')
+        .then(({ GURBANI_CORPUS }) => {
+          const found = GURBANI_CORPUS.find((s) => s.id === shabadId);
+          if (found) {
+            recordShabadHistory(found);
+            return;
+          }
+          return import('./data/fullSearchCorpus').then(({ FULL_SEARCH_CORPUS }) => {
             const match = FULL_SEARCH_CORPUS.find((s) => s.id === shabadId);
             if (match) recordShabadHistory(match);
-          })
-          .catch(() => {});
-      }
+          });
+        })
+        .catch(() => {});
       setReaderTarget({ mode: 'shabad', shabadId, highlightTukId });
       navigate('/reader');
     },
@@ -513,23 +514,27 @@ export const App: React.FC = () => {
     (baaniId: string, pothiId?: string) => {
       const resolvedPothiId = pothiId ?? activePothiId;
       setActivePothiId(resolvedPothiId);
-      const resolved = resolveBaaniForPothi(resolvedPothiId, baaniId);
-      if (resolved) {
-        setHistory((prev) =>
-          recordHistoryEntry(prev, {
-            id: `baani:${resolved.pothi.id}:${resolved.baani.id}`,
-            kind: 'baani',
-            titleGurmukhi: resolved.baani.nameGurmukhi,
-            titleEnglish: resolved.baani.nameEnglish,
-            subtitle: `${resolved.pothi.name} · ${resolved.baani.timeOfDay}`,
-            granth: resolved.baani.granthSource,
-            baaniId: resolved.baani.id,
-            pothiId: resolved.pothi.id,
-          }),
-        );
-      }
       setReaderTarget({ mode: 'baani', baaniId, pothiId: resolvedPothiId });
       navigate('/reader');
+      void import('./utils/pothiState')
+        .then(({ resolveBaaniForPothi }) => {
+          const resolved = resolveBaaniForPothi(resolvedPothiId, baaniId);
+          if (resolved) {
+            setHistory((prev) =>
+              recordHistoryEntry(prev, {
+                id: `baani:${resolved.pothi.id}:${resolved.baani.id}`,
+                kind: 'baani',
+                titleGurmukhi: resolved.baani.nameGurmukhi,
+                titleEnglish: resolved.baani.nameEnglish,
+                subtitle: `${resolved.pothi.name} · ${resolved.baani.timeOfDay}`,
+                granth: resolved.baani.granthSource,
+                baaniId: resolved.baani.id,
+                pothiId: resolved.pothi.id,
+              }),
+            );
+          }
+        })
+        .catch(() => {});
     },
     [activePothiId, navigate],
   );
@@ -537,20 +542,24 @@ export const App: React.FC = () => {
   const handleOpenArdaas = useCallback(
     (pothiId: string) => {
       setActivePothiId(pothiId);
-      const pothi = getPothiById(pothiId);
-      setHistory((prev) =>
-        recordHistoryEntry(prev, {
-          id: `ardaas:${pothi.id}`,
-          kind: 'ardaas',
-          titleGurmukhi: pothi.ardaas.titleGurmukhi,
-          titleEnglish: pothi.ardaas.titleEnglish,
-          subtitle: `${pothi.name} · Sampardai Ardaas`,
-          granth: 'dasam',
-          pothiId: pothi.id,
-        }),
-      );
       setReaderTarget({ mode: 'ardaas', pothiId });
       navigate('/reader');
+      void import('./utils/pothiState')
+        .then(({ getPothiById }) => {
+          const pothi = getPothiById(pothiId);
+          setHistory((prev) =>
+            recordHistoryEntry(prev, {
+              id: `ardaas:${pothi.id}`,
+              kind: 'ardaas',
+              titleGurmukhi: pothi.ardaas.titleGurmukhi,
+              titleEnglish: pothi.ardaas.titleEnglish,
+              subtitle: `${pothi.name} · Sampardai Ardaas`,
+              granth: 'dasam',
+              pothiId: pothi.id,
+            }),
+          );
+        })
+        .catch(() => {});
     },
     [navigate],
   );
@@ -588,21 +597,24 @@ export const App: React.FC = () => {
 
   const handleEnqueueBaani = useCallback(
     (baani: BaaniCollection, pothi: SampardaiPothi) => {
-      const resolved = resolveBaaniForPothi(pothi.id, baani.id);
-      if (!resolved || !baani.tkBaniId) return;
-      void pothiCorpusClient.getBani(baani.tkBaniId).then((payload) => {
-        if (!payload) return;
-        const item: QueueItem = {
-          id: `baani:${pothi.id}:${baani.id}`,
-          sourceType: 'baani',
-          sourceId: baani.id,
-          titleGurmukhi: baani.nameGurmukhi,
-          titleEnglish: `${baani.nameEnglish} (${pothi.name})`,
-          subtitle: `${pothi.name} · ${baani.timeOfDay}`,
-          granth: baani.granthSource,
-          tuks: [pothi.manglacharan, ...payload.tuks],
-        };
-        setQueue((prev) => enqueueQueueItem(prev, item));
+      if (!baani.tkBaniId) return;
+      void import('./utils/pothiState').then(({ resolveBaaniForPothi }) => {
+        const resolved = resolveBaaniForPothi(pothi.id, baani.id);
+        if (!resolved || !baani.tkBaniId) return;
+        return pothiCorpusClient.getBani(baani.tkBaniId).then((payload) => {
+          if (!payload) return;
+          const item: QueueItem = {
+            id: `baani:${pothi.id}:${baani.id}`,
+            sourceType: 'baani',
+            sourceId: baani.id,
+            titleGurmukhi: baani.nameGurmukhi,
+            titleEnglish: `${baani.nameEnglish} (${pothi.name})`,
+            subtitle: `${pothi.name} · ${baani.timeOfDay}`,
+            granth: baani.granthSource,
+            tuks: [pothi.manglacharan, ...payload.tuks],
+          };
+          setQueue((prev) => enqueueQueueItem(prev, item));
+        });
       });
     },
     [],
@@ -611,23 +623,28 @@ export const App: React.FC = () => {
   const handleEnqueueCustomItem = useCallback(
     (item: CustomPothiItem) => {
       if (item.baaniId) {
-        const entry = BANI_CATALOG.find((b) => b.slug === item.baaniId);
-        if (!entry) return;
-        const pothi = getPothiById(activePothiId);
-        void pothiCorpusClient.getBani(entry.tkBaniId).then((payload) => {
-          if (!payload) return;
-          setQueue((prev) =>
-            enqueueQueueItem(prev, {
-              id: `baani:${pothi.id}:${entry.slug}`,
-              sourceType: 'baani',
-              sourceId: entry.slug,
-              titleGurmukhi: entry.nameGurmukhi,
-              titleEnglish: `${entry.nameEnglish} (${pothi.name})`,
-              subtitle: `${pothi.name} · ${entry.timeOfDay}`,
-              granth: entry.granthSource,
-              tuks: [pothi.manglacharan, ...payload.tuks],
-            }),
-          );
+        void Promise.all([
+          import('./data/baniCatalog'),
+          import('./utils/pothiState'),
+        ]).then(([{ BANI_CATALOG }, { getPothiById }]) => {
+          const entry = BANI_CATALOG.find((b) => b.slug === item.baaniId);
+          if (!entry) return;
+          const pothi = getPothiById(activePothiId);
+          return pothiCorpusClient.getBani(entry.tkBaniId).then((payload) => {
+            if (!payload) return;
+            setQueue((prev) =>
+              enqueueQueueItem(prev, {
+                id: `baani:${pothi.id}:${entry.slug}`,
+                sourceType: 'baani',
+                sourceId: entry.slug,
+                titleGurmukhi: entry.nameGurmukhi,
+                titleEnglish: `${entry.nameEnglish} (${pothi.name})`,
+                subtitle: `${pothi.name} · ${entry.timeOfDay}`,
+                granth: entry.granthSource,
+                tuks: [pothi.manglacharan, ...payload.tuks],
+              }),
+            );
+          });
         });
       } else if (item.ang) {
         void pothiCorpusClient.getAng(item.granth, item.ang).then((payload) => {
@@ -837,19 +854,21 @@ export const App: React.FC = () => {
       )}
 
       {queueOpen && (
-        <QueueDrawer
-          open={queueOpen}
-          onClose={() => setQueueOpen(false)}
-          queue={queue}
-          onRemove={(id) => setQueue((prev) => removeQueueItem(prev, id))}
-          onMove={(id, dir) => setQueue((prev) => moveQueueItem(prev, id, dir))}
-          onClear={() => setQueue([])}
-          onOpenInReader={handleOpenQueueItemInReader}
-          onLaunchPresenter={(idx = 0) => {
-            setPresenterStartIndex(idx);
-            navigate('/pothi-present');
-          }}
-        />
+        <Suspense fallback={null}>
+          <QueueDrawer
+            open={queueOpen}
+            onClose={() => setQueueOpen(false)}
+            queue={queue}
+            onRemove={(id) => setQueue((prev) => removeQueueItem(prev, id))}
+            onMove={(id, dir) => setQueue((prev) => moveQueueItem(prev, id, dir))}
+            onClear={() => setQueue([])}
+            onOpenInReader={handleOpenQueueItemInReader}
+            onLaunchPresenter={(idx = 0) => {
+              setPresenterStartIndex(idx);
+              navigate('/pothi-present');
+            }}
+          />
+        </Suspense>
       )}
     </div>
   );

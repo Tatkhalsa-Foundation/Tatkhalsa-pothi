@@ -4,6 +4,7 @@
   AddType application/json .json
   AddType application/manifest+json .webmanifest
   AddType image/svg+xml .svg
+  AddType image/avif .avif
   AddType image/webp .webp
   AddType font/woff2 .woff2
   AddType font/woff .woff
@@ -25,6 +26,7 @@
   ExpiresByType text/css "access plus 1 year"
   ExpiresByType application/javascript "access plus 1 year"
   ExpiresByType text/javascript "access plus 1 year"
+  ExpiresByType image/avif "access plus 1 year"
   ExpiresByType image/webp "access plus 1 year"
   ExpiresByType image/png "access plus 1 year"
   ExpiresByType image/jpeg "access plus 1 year"
@@ -46,7 +48,7 @@
   Header always set Permissions-Policy "camera=(), microphone=(), geolocation=(self)"
 
   # Long-term 1-year immutable caching for static, content-hashed & WASM assets
-  <FilesMatch "\.(js|mjs|css|webp|woff2|woff|png|jpe?g|svg|ico|wasm)$">
+  <FilesMatch "\.(js|mjs|css|avif|webp|woff2|woff|png|jpe?g|svg|ico|wasm)$">
     Header set Cache-Control "public, max-age=31536000, immutable"
   </FilesMatch>
 

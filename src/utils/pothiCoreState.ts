@@ -1,4 +1,4 @@
-import { GRANTH_CATALOG } from '../data/gurbaniCorpus';
+import { GRANTH_CATALOG } from '../data/granthCatalog';
 import type {
   BookmarkItem,
   CustomPothi,

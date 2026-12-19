@@ -1,4 +1,4 @@
-import { GRANTH_CATALOG, SGGS_RAAG_SECTIONS, getRaagForSggsAng } from '../data/gurbaniCorpus';
+import { GRANTH_CATALOG, SGGS_RAAG_SECTIONS, getRaagForSggsAng } from '../data/granthCatalog';
 import type { GranthId, MukhvaakGranthTab, MukhvaakSession, SearchResult } from '../types/pothi';
 import type { DirectAngTarget } from './gurbaniSearch';
 import type {

@@ -7,7 +7,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { GRANTH_CATALOG } from '../data/gurbaniCorpus';
+import { GRANTH_CATALOG } from '../data/granthCatalog';
 import type { QueueItem } from '../types/pothi';
 
 interface QueueDrawerProps {
