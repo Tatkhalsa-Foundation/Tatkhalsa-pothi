@@ -159,8 +159,14 @@ export default defineConfig({
   worker: {
     format: 'es',
   },
+  esbuild: {
+    target: 'es2022',
+  },
   build: {
     target: 'es2022',
+    modulePreload: {
+      polyfill: false,
+    },
     rollupOptions: {
       output: {
         manualChunks(id) {

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   Bookmark,
@@ -12,14 +12,13 @@ import {
   Shuffle,
   SlidersHorizontal,
   Trash2,
-  X,
 } from 'lucide-react';
 import heroParchmentAvif480 from '../assets/images/hero_pothi_parchment_480.avif';
 import heroParchmentAvif800 from '../assets/images/hero_pothi_parchment_800.avif';
 import heroParchmentWebp480 from '../assets/images/hero_pothi_parchment_480.webp';
 import heroParchmentWebp800 from '../assets/images/hero_pothi_parchment_800.webp';
 import { GRANTH_CATALOG } from '../data/granthCatalog';
-import { HOME_SAMPARDAI_POTHIS, getHomePothiById, getOrderedHomeNitnemForPothi } from '../data/homeMeta';
+import { getHomePothiCoreById, getOrderedHomeNitnemForPothi } from '../data/homeCoreMeta';
 import type {
   AppRoute,
   BookmarkItem,
@@ -40,8 +39,11 @@ import {
   getLocalDateKey,
   getTimeOfDayNitnem,
 } from '../utils/dailyMukhvaak';
-import { transliterateGurmukhi } from '../utils/gurbaniSearch';
 import { type MukhvaakPayload, pothiCorpusClient } from '../utils/pothiCorpusClient';
+
+const SwitchTraditionModal = lazy(() =>
+  import('./SwitchTraditionModal').then((m) => ({ default: m.SwitchTraditionModal })),
+);
 
 interface HomeVaultProps {
   activePothiId: string;
@@ -108,8 +110,9 @@ export const HomeVault: React.FC<HomeVaultProps> = ({
     sarbloh: 0,
   });
   const [mukhvaakPayload, setMukhvaakPayload] = useState<MukhvaakPayload | null>(null);
+  const [transliterateFn, setTransliterateFn] = useState<((s: string) => string) | null>(null);
 
-  const activePothi = useMemo(() => getHomePothiById(activePothiId), [activePothiId]);
+  const activePothi = useMemo(() => getHomePothiCoreById(activePothiId), [activePothiId]);
   const orderedNitnem = useMemo(
     () => getOrderedHomeNitnemForPothi(activePothiId),
     [activePothiId],
@@ -132,13 +135,15 @@ export const HomeVault: React.FC<HomeVaultProps> = ({
   }, [mukhvaakGranth, mukhvaakSession, todayDateKey, currentDrawOffset]);
 
   useEffect(() => {
-    if (!traditionModalOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setTraditionModalOpen(false);
+    if (!settings.showTransliteration || transliterateFn) return;
+    let cancelled = false;
+    void import('../utils/transliterate').then((mod) => {
+      if (!cancelled) setTransliterateFn(() => mod.transliterateGurmukhi);
+    });
+    return () => {
+      cancelled = true;
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [traditionModalOpen]);
+  }, [settings.showTransliteration, transliterateFn]);
 
   const gurmukhiFontClass =
     settings.fontFamily === 'Noto Serif Gurmukhi'
@@ -324,7 +329,7 @@ export const HomeVault: React.FC<HomeVaultProps> = ({
                 </span>
               </h2>
             </div>
-            <p className="text-xs text-[var(--ink-muted)]">
+            <p className="min-h-[1rem] text-xs text-[var(--ink-muted)]">
               {mukhvaakGranthMeta.fullName}
               {mukhvaakPayload?.ang ? ` · Ang ${mukhvaakPayload.ang}` : ''}
               {mukhvaakPayload?.sectionName ? ` · ${mukhvaakPayload.sectionName}` : ''}
@@ -404,8 +409,8 @@ export const HomeVault: React.FC<HomeVaultProps> = ({
           </div>
         </div>
 
-        {/* Mukhvaak Verses */}
-        <div className="space-y-4">
+        {/* Mukhvaak Verses — explicit min-height reserves space during initial load for zero CLS */}
+        <div className="min-h-[296px] sm:min-h-[248px] flex flex-col justify-between gap-4">
           {previewTuks.length > 0 ? (
             <div className="space-y-3.5">
               {previewTuks.map((tuk) => (
@@ -417,23 +422,31 @@ export const HomeVault: React.FC<HomeVaultProps> = ({
                   >
                     {tuk.gurmukhi}
                   </p>
-                  {settings.showTransliteration && (
+                  {settings.showTransliteration && transliterateFn && (
                     <p className="text-xs sm:text-sm text-[var(--accent-gold)]">
-                      {transliterateGurmukhi(tuk.gurmukhi)}
+                      {transliterateFn(tuk.gurmukhi)}
                     </p>
                   )}
                 </div>
               ))}
             </div>
           ) : (
-            <p className="py-6 text-sm text-[var(--ink-muted)]">
-              Loading {mukhvaakGranthMeta.fullName} Mukhvaak…
-            </p>
+            <div className="space-y-3.5" role="status" aria-live="polite">
+              <p className="text-sm text-[var(--ink-muted)]">
+                Loading {mukhvaakGranthMeta.fullName} Mukhvaak…
+              </p>
+              <div aria-hidden="true" className="space-y-4 pt-1">
+                <div className="h-7 sm:h-8 w-[88%] rounded-md bg-[var(--surface-subtle)] animate-pulse" />
+                <div className="h-7 sm:h-8 w-[76%] rounded-md bg-[var(--surface-subtle)] animate-pulse" />
+                <div className="h-7 sm:h-8 w-[82%] rounded-md bg-[var(--surface-subtle)] animate-pulse" />
+                <div className="h-7 sm:h-8 w-[64%] rounded-md bg-[var(--surface-subtle)] animate-pulse" />
+              </div>
+            </div>
           )}
 
-          {mukhvaakPayload?.sourceLabel && (
-            <p className="text-[11px] text-[var(--ink-muted)]">{mukhvaakPayload.sourceLabel}</p>
-          )}
+          <p className="min-h-[1rem] text-[11px] text-[var(--ink-muted)]">
+            {mukhvaakPayload?.sourceLabel ?? ''}
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t pothi-divider">
@@ -640,110 +653,17 @@ export const HomeVault: React.FC<HomeVaultProps> = ({
         </div>
       </section>
 
-      {/* Switch Tradition Modal (All 15 Isolated Sampardai Maryadas) */}
+      {/* Switch Tradition Modal (Lazy-loaded on demand) */}
       {traditionModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="switch-tradition-title"
-          data-testid="switch-tradition-modal"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setTraditionModalOpen(false);
-          }}
-        >
-          <div className="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-2xl border pothi-divider pothi-surface shadow-2xl">
-            <div className="flex items-center justify-between gap-3 border-b pothi-divider px-6 py-4">
-              <div>
-                <h2
-                  id="switch-tradition-title"
-                  className="font-display text-xl font-semibold text-[var(--ink-primary)]"
-                >
-                  Switch Sampardai Pothi Tradition
-                </h2>
-                <p className="text-xs text-[var(--ink-muted)] mt-0.5">
-                  Select from 15 strictly isolated Panthic &amp; Sampardai Maryadas
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setTraditionModalOpen(false)}
-                aria-label="Close tradition switcher"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border pothi-divider text-[var(--ink-muted)] hover:text-[var(--ink-primary)] cursor-pointer"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-2.5">
-              {HOME_SAMPARDAI_POTHIS.map((p) => {
-                const selected = p.id === activePothiId;
-                return (
-                  <div
-                    key={p.id}
-                    className={`rounded-xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                      selected
-                        ? 'border-[var(--accent-gold)] bg-[var(--accent-gold-soft)]/50'
-                        : 'pothi-divider bg-[var(--surface-canvas)]'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onSelectPothi(p.id);
-                        setTraditionModalOpen(false);
-                      }}
-                      className="text-left flex-1 min-w-0 cursor-pointer space-y-1"
-                    >
-                      <p className="text-xs font-mono-nums text-[var(--ink-muted)]">
-                        {String(p.index).padStart(2, '0')} · {p.region}
-                      </p>
-                      <p
-                        lang="pa"
-                        className={`${gurmukhiFontClass} text-base font-medium text-[var(--ink-primary)]`}
-                      >
-                        {p.gurmukhiName}
-                      </p>
-                      <p className="text-xs font-medium text-[var(--ink-secondary)]">
-                        {p.name}
-                      </p>
-                      <p className="text-xs text-[var(--ink-muted)] line-clamp-2">
-                        {p.maryadaSummary}
-                      </p>
-                    </button>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onOpenArdaas(p.id);
-                          setTraditionModalOpen(false);
-                        }}
-                        className="rounded-lg border pothi-divider px-3 py-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--accent-gold)] cursor-pointer min-h-[36px]"
-                      >
-                        Ardaas
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onSelectPothi(p.id);
-                          setTraditionModalOpen(false);
-                        }}
-                        className={`rounded-lg px-3.5 py-1.5 text-xs font-medium cursor-pointer min-h-[36px] ${
-                          selected
-                            ? 'bg-[var(--accent-gold)] text-[#0B1220]'
-                            : 'bg-[var(--accent-navy)] text-white dark:text-[#0B1220]'
-                        }`}
-                      >
-                        {selected ? 'Active' : 'Select'}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
+        <Suspense fallback={null}>
+          <SwitchTraditionModal
+            activePothiId={activePothiId}
+            gurmukhiFontClass={gurmukhiFontClass}
+            onSelectPothi={onSelectPothi}
+            onOpenArdaas={onOpenArdaas}
+            onClose={() => setTraditionModalOpen(false)}
+          />
+        </Suspense>
       )}
     </div>
   );

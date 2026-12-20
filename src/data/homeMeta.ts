@@ -1,4 +1,8 @@
-import type { GranthId } from '../types/pothi';
+export {
+  HOME_NITNEM_META,
+  type HomeNitnemSummary,
+  getOrderedHomeNitnemForPothi,
+} from './homeCoreMeta';
 
 export interface HomePothiSummary {
   id: string;
@@ -9,80 +13,6 @@ export interface HomePothiSummary {
   maryadaSummary: string;
   nitnemOrder: string[];
 }
-
-export interface HomeNitnemSummary {
-  id: string;
-  nameGurmukhi: string;
-  nameEnglish: string;
-  timeOfDay: string;
-  granthSource: GranthId;
-}
-
-export const HOME_NITNEM_META: HomeNitnemSummary[] = [
-  {
-    id: 'japji-sahib',
-    nameGurmukhi: 'ਜਪੁਨੀਸਾਣੁ',
-    nameEnglish: 'Japneesan',
-    timeOfDay: 'Amrit Vela (Morning)',
-    granthSource: 'sggs',
-  },
-  {
-    id: 'jaap-sahib',
-    nameGurmukhi: 'ਜਾਪੁ ਸਾਹਿਬ',
-    nameEnglish: 'Jaap Sahib',
-    timeOfDay: 'Amrit Vela (Morning)',
-    granthSource: 'dasam',
-  },
-  {
-    id: 'tav-prasad-savaiye',
-    nameGurmukhi: 'ਤ੍ਵ ਪ੍ਰਸਾਦਿ ਸਵੱਯੇ',
-    nameEnglish: 'Tav Prasad Savaiye',
-    timeOfDay: 'Amrit Vela (Morning)',
-    granthSource: 'dasam',
-  },
-  {
-    id: 'chaupai-sahib',
-    nameGurmukhi: 'ਚੌਪਈ ਸਾਹਿਬ',
-    nameEnglish: 'Chaupai Sahib',
-    timeOfDay: 'Morning & Evening',
-    granthSource: 'dasam',
-  },
-  {
-    id: 'anand-sahib',
-    nameGurmukhi: 'ਅਨੰਦੁ ਸਾਹਿਬ',
-    nameEnglish: 'Anand Sahib',
-    timeOfDay: 'Morning & Evening',
-    granthSource: 'sggs',
-  },
-  {
-    id: 'rehras-sahib',
-    nameGurmukhi: 'ਰਹਰਾਸਿ ਸਾਹਿਬ',
-    nameEnglish: 'Rehras Sahib',
-    timeOfDay: 'Sandhya (Evening)',
-    granthSource: 'sggs',
-  },
-  {
-    id: 'kirtan-sohila',
-    nameGurmukhi: 'ਕੀਰਤਨ ਸੋਹਿਲਾ',
-    nameEnglish: 'Kirtan Sohila',
-    timeOfDay: 'Raat (Bedtime)',
-    granthSource: 'sggs',
-  },
-  {
-    id: 'shabad-hazare',
-    nameGurmukhi: 'ਸ਼ਬਦ ਹਜ਼ਾਰੇ (ਪਾਤਸ਼ਾਹੀ ੧, ੫ ਤੇ ੧੦)',
-    nameEnglish: 'Shabad Hazare',
-    timeOfDay: 'Morning / Devotional',
-    granthSource: 'sggs',
-  },
-  {
-    id: 'chandi-di-var-nitnem',
-    nameGurmukhi: 'ਚੰਡੀ ਦੀ ਵਾਰ (ਵਾਰ ਸ੍ਰੀ ਭਗਉਤੀ ਜੀ ਕੀ)',
-    nameEnglish: 'Chandi Di Var',
-    timeOfDay: 'Amrit Vela / Puratan Nitnem',
-    granthSource: 'dasam',
-  },
-];
 
 export const HOME_SAMPARDAI_POTHIS: HomePothiSummary[] = [
   {
@@ -392,23 +322,4 @@ export function getHomePothiById(pothiId: string): HomePothiSummary {
     HOME_SAMPARDAI_POTHIS.find((p) => p.id === pothiId) ??
     HOME_SAMPARDAI_POTHIS[0]
   );
-}
-
-export function getOrderedHomeNitnemForPothi(
-  pothiId: string,
-): HomeNitnemSummary[] {
-  const pothi = getHomePothiById(pothiId);
-  const nitnemMap = new Map(HOME_NITNEM_META.map((b) => [b.id, b]));
-  const ordered: HomeNitnemSummary[] = [];
-  for (const id of pothi.nitnemOrder) {
-    const baani = nitnemMap.get(id);
-    if (baani) {
-      ordered.push(baani);
-      nitnemMap.delete(id);
-    }
-  }
-  for (const remaining of nitnemMap.values()) {
-    ordered.push(remaining);
-  }
-  return ordered;
 }
