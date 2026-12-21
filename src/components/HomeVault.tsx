@@ -208,7 +208,7 @@ export const HomeVault: React.FC<HomeVaultProps> = ({
               </p>
               <h1
                 id="home-nitnem-heading"
-                className="font-display text-2xl sm:text-4xl font-semibold text-[var(--ink-primary)]"
+                className="font-display min-h-[2.25rem] sm:min-h-[2.5rem] text-2xl sm:text-4xl leading-tight font-semibold text-[var(--ink-primary)]"
               >
                 {timeOfDayNitnem.nameEnglish}{' '}
                 <span lang="pa" className={`${gurmukhiFontClass} text-[var(--accent-gold)] font-medium`}>
@@ -329,7 +329,7 @@ export const HomeVault: React.FC<HomeVaultProps> = ({
                 </span>
               </h2>
             </div>
-            <p className="min-h-[1rem] text-xs text-[var(--ink-muted)]">
+            <p className="min-h-[2rem] sm:min-h-[1rem] text-xs text-[var(--ink-muted)]">
               {mukhvaakGranthMeta.fullName}
               {mukhvaakPayload?.ang ? ` · Ang ${mukhvaakPayload.ang}` : ''}
               {mukhvaakPayload?.sectionName ? ` · ${mukhvaakPayload.sectionName}` : ''}
@@ -409,8 +409,8 @@ export const HomeVault: React.FC<HomeVaultProps> = ({
           </div>
         </div>
 
-        {/* Mukhvaak Verses — explicit min-height reserves space during initial load for zero CLS */}
-        <div className="min-h-[296px] sm:min-h-[248px] flex flex-col justify-between gap-4">
+        {/* Mukhvaak Verses — explicit min-height matches wrapped 4-tuk heights across viewports for zero CLS */}
+        <div className="min-h-[368px] sm:min-h-[320px] lg:min-h-[248px] flex flex-col justify-between gap-4">
           {previewTuks.length > 0 ? (
             <div className="space-y-3.5">
               {previewTuks.map((tuk) => (

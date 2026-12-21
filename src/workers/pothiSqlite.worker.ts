@@ -1,12 +1,9 @@
 import initSqlJs, { type Database, type SqlJsStatic } from 'sql.js';
-import { BANI_CATALOG } from '../data/baniCatalog';
-import { FULL_SEARCH_CORPUS } from '../data/fullSearchCorpus';
 import {
   GRANTH_CATALOG,
-  GURBANI_CORPUS,
   SGGS_RAAG_SECTIONS,
   getRaagForSggsAng,
-} from '../data/gurbaniCorpus';
+} from '../data/granthCatalog';
 import type {
   GranthId,
   MukhvaakGranthTab,
@@ -273,7 +270,8 @@ function sectionUnits(
   }));
 }
 
-function buildBundledAngFallback(granth: GranthId, ang: number): AngPayload {
+async function buildBundledAngFallback(granth: GranthId, ang: number): Promise<AngPayload> {
+  const { FULL_SEARCH_CORPUS } = await import('../data/fullSearchCorpus');
   const meta = GRANTH_CATALOG[granth];
   const clampedAng = Math.max(1, Math.min(meta.maxAng, Math.floor(ang) || 1));
   const matches = FULL_SEARCH_CORPUS.filter(
@@ -373,7 +371,11 @@ const BUNDLED_BANI_SHABAD_MAP: Record<number, string[]> = {
   1: ['dasam-11-akal-ustat'],
 };
 
-function buildBundledBaniFallback(tkBaniId: number): BaniPayload | null {
+async function buildBundledBaniFallback(tkBaniId: number): Promise<BaniPayload | null> {
+  const [{ BANI_CATALOG }, { FULL_SEARCH_CORPUS }] = await Promise.all([
+    import('../data/baniCatalog'),
+    import('../data/fullSearchCorpus'),
+  ]);
   const entry = BANI_CATALOG.find((b) => b.tkBaniId === tkBaniId);
   if (!entry) return null;
   const mappedIds = BUNDLED_BANI_SHABAD_MAP[tkBaniId] ?? [];
@@ -486,6 +488,7 @@ async function querySearch(
 ): Promise<{ results: SearchResult[]; indexedTuks: number; source: 'sqlite' | 'bundled' }> {
   const db = await getMainDatabase();
   if (!db) {
+    const { FULL_SEARCH_CORPUS } = await import('../data/fullSearchCorpus');
     const bundledResults = searchCorpus(query, granthFilter, FULL_SEARCH_CORPUS).map((r) => ({
       ...r,
       raag: formatGranthSectionLabel(r.granth, r.raag, r.ang),
@@ -633,12 +636,16 @@ async function fetchHazurReference(
   }
 }
 
-function buildBundledMukhvaakFallback(
+async function buildBundledMukhvaakFallback(
   granth: MukhvaakGranthTab,
   session: MukhvaakSession,
   dateKey: string,
   drawOffset: number,
-): MukhvaakPayload {
+): Promise<MukhvaakPayload> {
+  const [{ FULL_SEARCH_CORPUS }, { GURBANI_CORPUS }] = await Promise.all([
+    import('../data/fullSearchCorpus'),
+    import('../data/gurbaniCorpus'),
+  ]);
   const candidates = FULL_SEARCH_CORPUS.filter(
     (s) => !s.baaniId && !s.pothiId && s.granth === granth && s.tuks.length > 0,
   );
@@ -852,10 +859,14 @@ async function queryCatalogMeta(): Promise<CatalogMetaPayload> {
 
 /* ---------------- Random Shabad ("Shabad of the Moment") ---------------- */
 
-function buildBundledRandomShabad(
+async function buildBundledRandomShabad(
   seed: number,
   granthFilter: GranthId | 'all',
-): RandomShabadPayload {
+): Promise<RandomShabadPayload> {
+  const [{ FULL_SEARCH_CORPUS }, { GURBANI_CORPUS }] = await Promise.all([
+    import('../data/fullSearchCorpus'),
+    import('../data/gurbaniCorpus'),
+  ]);
   const candidates = FULL_SEARCH_CORPUS.filter(
     (s) =>
       !s.baaniId &&
