@@ -95,7 +95,10 @@ async function startServer(): Promise<void> {
         const resolvedHtml = fs.existsSync(candidateHtml)
           ? candidateHtml
           : path.join(distDir, 'index.html');
-        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0');
+        res.setHeader(
+          'Cache-Control',
+          'public, max-age=0, s-maxage=300, must-revalidate, stale-while-revalidate=86400',
+        );
         res.sendFile(resolvedHtml);
         return;
       }
@@ -111,6 +114,8 @@ async function startServer(): Promise<void> {
             res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
           } else if (/\.(xml|txt)$/i.test(filePath)) {
             res.setHeader('Cache-Control', 'public, max-age=3600');
+          } else if (/\.webmanifest$/i.test(filePath)) {
+            res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
           } else if (/(?:^|[\\/])(sw|registerSW)\.js$/i.test(filePath)) {
             res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0');
           }
@@ -131,7 +136,10 @@ async function startServer(): Promise<void> {
         res.status(404).end();
         return;
       }
-      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0');
+      res.setHeader(
+        'Cache-Control',
+        'public, max-age=0, s-maxage=300, must-revalidate, stale-while-revalidate=86400',
+      );
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }
