@@ -1,0 +1,36 @@
+# Tatkhalsa Pothi Sahib
+
+> 100% Free Seva public-domain Unicode Gurmukhi digital Pothi Sahib, Sundar Gutka across 15 isolated Sampardai Maryadas, Sehaj Paath Scripture Reader, Presenter Mode, Offline Simran & Mala Counter, and self-contained Gurbani Searcher by Tatkhalsa Foundation (`https://pothi.tatkhalsa.in/`).
+
+## Key Capabilities & Clean-Room Architecture
+
+- **Five Scriptural Sources (Offline SQLite + WASM)**:
+  - **Sri Guru Granth Sahib Ji (SGGSJ)**: Complete 1,430 Angs in public-domain Unicode Gurmukhi.
+  - **Sri Guru Dasam Granth Sahib Ji (SGDGSJ)**: Complete 1,428 Angs in public-domain Unicode Gurmukhi.
+  - **Sri Guru Sarabloh Granth Sahib Ji (SGSGSJ)**: Partial corpus currently indexed (78 lines in 2 sections).
+  - **Bhai Gurdas Ji Vaaran (BGV)**: 42 Vaars.
+  - **Bhai Nand Lal Ji (BNL)**: 14 sections.
+- **Sundar Gutka & 15 Isolated Sampardai Pothis**:
+  - 29 Banis including **Japneesan (ਜਪੁਨੀਸਾਣੁ)**, Rehras Sahib, Kirtan Sohila, Sukhmani Sahib, Asa Di Var, Chandi Di Var, Shastar Naam Mala, and isolated Sampardai Ardaas.
+  - Strictly isolates Manglacharan, Nitnem sequence, and Maryada variants across 15 Panthic Sampardais (Buddha Dal, Damdami Taksal, Takht Sri Hazoor Sahib, Takht Sri Patna Sahib, SGPC, Tarna Dal, Bidhi Chand Dal, Nirmala, Udasi, Sevapanthi, Nanaksar, Rara Sahib, AKJ, Mastuana, and Puratan Darbar Sahib Gutka).
+- **Clean-Room & Privacy Standards**:
+  - Original Unicode Gurmukhi rendered strictly with Google Fonts `Noto Sans Gurmukhi` and `Noto Serif Gurmukhi`.
+  - Algorithmic phonetic Romanization derived purely from Unicode Gurmukhi; Nitnem view defaults to Gurmukhi-only.
+  - Optional lazy-loaded public-domain Faridkot Vala Teeka / Arth (`tatkhalsa_pothi_teeka_pd.sqlite`).
+  - Zero user tracking, accounts, or analytics; all Sehaj Paath progress, bookmarks, and Custom Pothis stay locally in the user's browser with JSON backup/restore.
+
+## Primary Routes
+
+- [Home Vault & Daily Mukhvaak](https://pothi.tatkhalsa.in/): Quick Nitnem launcher, Daily Mukhvaak (`ਮੁੱਖਵਾਕ`), Sehaj Paath continue strip, and active Sampardai selector.
+- [Pothi Library & Sundar Gutka](https://pothi.tatkhalsa.in/gutka): 15 isolated Sampardai Gutkas, Granth collections, Raag/Author directories, bookmarks, and Custom Pothi builder (`/pothis` and `/gutka`).
+- [Gurbani Searcher](https://pothi.tatkhalsa.in/searcher): Client-side Gurmukhi Akhar (first-letter), full-word Gurmukhi, phonetic Romanized search, and direct Ang jump (`/searcher` and `/gurbani`).
+- [Digital Pothi Reader & Sehaj Paath](https://pothi.tatkhalsa.in/reader): Edge-to-edge parchment/light/night reading canvas with Larivaar tap-to-peek, coloured Vishraams, offline Tanpura drone, and local audio support (`/reader` and `/sehaj-paath`).
+- [Offline Simran & Mala Counter](https://pothi.tatkhalsa.in/simran): Gurmantar and Mool Mantar counter with 27/54/108 Mala presets, haptics, and Tanpura drone.
+- [Presenter & OBS Overlay Mode](https://pothi.tatkhalsa.in/pothi-present): Full-screen projection and transparent OBS broadcast overlay synced across tabs.
+- [Reader Settings & JSON Backup](https://pothi.tatkhalsa.in/settings): Typography, line spacing, alignment, theme, Wake Lock, and portable local JSON export/import.
+
+## Related Tatkhalsa Foundation Resources
+
+- [Tatkhalsa Foundation Main Portal](https://tatkhalsa.in/)
+- [Tatkhalsa Puratan Jantri (Calendar)](https://calendar.tatkhalsa.in/)
+- [Sitemap](https://pothi.tatkhalsa.in/sitemap.xml)
