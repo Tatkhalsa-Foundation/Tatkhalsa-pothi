@@ -87,6 +87,14 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
           >
             calendar.tatkhalsa.in
           </a>
+          <a
+            href="https://komjot.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-[var(--accent-gold)] whitespace-nowrap"
+          >
+            Made by KomJot
+          </a>
         </nav>
       </div>
     </footer>
